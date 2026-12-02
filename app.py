@@ -22159,6 +22159,7 @@ SWITCHES = {
 }
 SWITCHES["quiet_rail_live"] = "QUIET_RAIL_LIVE"   # PATCH #285 — the quiet-lead rail may send (dark until Michael OKs the copy)
 SWITCHES["morning_brief_live"] = "MORNING_BRIEF_LIVE"   # PATCH #295 — the 7:00 text may send (dark until Michael's word)
+SWITCHES["crm_home"] = "CRM_HOME"   # PATCH #296 — /desk/ opens on the client journey (off until Michael's word; ?classic=1 keeps the old Desk)
 
 
 def _switch_on(name):
@@ -32397,6 +32398,25 @@ try:
 except Exception as _dkx:
     _desk = None
     print(f"[DESK] wiring skipped (non-fatal): {_dkx!r}")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# PATCH #296 — the client journey: the MWM CRM, phase 1 (crm.py). Michael, Mon 30
+# Nov 2026: "the previous Desk was very confusing… I can already call this our
+# CRM." One board from first contact to renewal and one page per person, read
+# from what the machine already keeps (lead records, conversations, bookings,
+# meeting reports, payments, the portal ledger). It sends nothing. Page:
+# /desk/crm behind the Desk's sign-in. Switch `crm_home` makes /desk/ open on it.
+# ══════════════════════════════════════════════════════════════════════
+try:
+    import crm as _crm
+    _crm.register(app, _desk_auth_ok, lead_data, conversation_history, ig_conversation_history,
+                  portal_clients=lambda: _studio.wp_list_clients(),
+                  package_by_name=lambda n: _studio.package_by_name(n),
+                  manual_keys=_desk_manual_keys, report_error=_report_error,
+                  home_on=lambda: _switch_on("crm_home"))
+except Exception as _crmx:
+    print(f"[CRM] wiring skipped (non-fatal): {_crmx!r}")
 
 
 # ══════════════════════════════════════════════════════════════════════

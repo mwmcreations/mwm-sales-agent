@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MWM CRM · Client Journey</title>
+<style>
+:root{--bg:#f4f3ef;--ink:#1b1f27;--mute:#4d5562;--line:#dedcd5;--card:#fff;--col:#eae8e1;--amber:#9a4a06;
+--warn-bg:#fde8d7;--warn-ink:#8a3a00;--blue-bg:#eef2ff;--blue-ink:#1e3a8a;--dark:#1b1f27;--gold:#f3c069;--ok:#15803d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1440px;margin:0 auto;padding:24px 28px 40px;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+h1{margin:2px 0 2px;font-size:28px;line-height:1.15;letter-spacing:-.01em}
+.sub{color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.search{min-height:44px;width:250px;max-width:100%;padding:0 14px;border:1px solid #c9cdd6;border-radius:8px;background:#fff;font:inherit;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #c9cdd6;background:#fff;color:var(--ink);font-weight:600;text-decoration:none}
+.btn.dark{background:var(--dark);border-color:var(--dark);color:#fff}
+.btn.small{min-height:36px;padding:0 12px;font-size:13px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.tile .l{font-size:12px;font-weight:600;color:var(--mute)}
+.tile .v{font-size:27px;font-weight:700;line-height:1.1;letter-spacing:-.01em}
+.tile .n{font-size:12px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid #c9cdd6;background:#fff;font-weight:600;font-size:13px;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:#fff}
+.chip.warn{border-color:#c97a3a;color:var(--warn-ink)}
+.chip.warn[aria-pressed=true]{background:var(--warn-ink);border-color:var(--warn-ink);color:#fff}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.board{display:grid;grid-template-columns:repeat(6,minmax(206px,1fr));gap:12px;min-width:1300px;align-items:start}
+.colm{background:var(--col);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.colh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.colh b{font-size:14px}.colh span{font-size:12px;font-weight:700;color:var(--mute)}
+.cols{font-size:12px;color:var(--mute);margin-top:-4px}
+.card{display:flex;flex-direction:column;gap:5px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--ink)}
+.card:hover{border-color:#9aa1ad}
+.card.stuck{border-left:4px solid #c97a3a;padding-left:9px}
+.card .nm{font-weight:600}
+.card .dt{font-size:12px;color:var(--mute);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:11px;font-weight:600;border-radius:5px;padding:2px 7px;background:#f0efea;color:var(--mute)}
+.tag.src{background:var(--blue-bg);color:var(--blue-ink)}
+.tag.warn{background:var(--warn-bg);color:var(--warn-ink);font-weight:700}
+.tag.you{background:var(--dark);color:#fff}
+.nx{font-size:12px;border-top:1px solid #ebe9e3;padding-top:6px}
+.nx span{color:var(--mute)}
+.more{align-self:flex-start;border:0;background:none;color:#1d4ed8;font-weight:600;font-size:13px;min-height:36px;padding:0}
+.empty{font-size:12px;color:var(--mute);padding:6px 2px}
+.side{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.sidelist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.foot{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--mute)}
+.msg{background:#fff3d6;border:1px solid #e8c77a;color:#6b4300;border-radius:8px;padding:10px 12px;font-size:13px}
+.hide{display:none!important}
+/* one person */
+.steps{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow-x:auto}
+.stepg{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));min-width:760px}
+.step{display:flex;flex-direction:column;gap:5px;padding-right:10px}
+.bar{height:8px;border-radius:4px;background:#d9d6cd}.done .bar{background:var(--dark)}.now .bar{background:#b45309}
+.step b{font-size:13px}.step span{font-size:12px;color:var(--mute)}
+.todo b{color:var(--mute);font-weight:600}
+.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.rail{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.panel h2{margin:0 0 10px;font-size:16px}
+.ev{display:grid;grid-template-columns:84px 16px minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid #f0eee8}
+.ev:first-of-type{border-top:0}
+.ev .d{font-size:12px;font-weight:600;color:var(--mute);padding-top:2px}
+.dot{width:12px;height:12px;border-radius:50%;display:block;margin-top:4px;background:#8b93a1}
+.ev .t{font-weight:600}.ev.future .t{color:var(--mute)}
+.next{background:var(--dark);color:#fff;border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.next .k{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.next .v{font-size:17px;font-weight:600;line-height:1.3}
+.next .n{font-size:13px;color:#d5dae3}
+textarea{width:100%;min-height:76px;border:1px solid #c9cdd6;border-radius:8px;padding:10px;font:inherit;color:var(--ink);resize:vertical}
+.note{border-top:1px solid #f0eee8;padding:8px 0;font-size:13px}.note:first-child{border-top:0}
+.note small{color:var(--mute);display:block}
+.bub{border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:6px;background:#f0efea;max-width:92%}
+.bub.out{background:var(--blue-bg);margin-left:auto}
+.bub small{display:block;color:var(--mute);font-size:11px;margin-bottom:2px}
+.leg{display:grid;grid-template-columns:14px minmax(0,1fr);gap:9px;align-items:start;font-size:13px;margin-bottom:6px}
+.meter{height:8px;border-radius:4px;background:#e6e3da;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:#b45309}
+@media (max-width:640px){.wrap{padding:16px 14px 32px}h1{font-size:23px}.search{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app" aria-live="polite"><div class="sub">Loading…</div></div>
+<script>
+(function(){
+"use strict";
+var app=document.getElementById("app"),S={board:null,q:"",filter:"",open:{},side:""};
+var DOT={"Sales Machine":"#1d4ed8","Calendar":"#0f766e","Meeting report":"#0f766e","Desk":"#7c3aed","Payments":"#b45309","Client portal":"#be185d"};
+var WHAT={"Sales Machine":"lead, conversation, follow-up","Calendar":"meetings booked","Meeting report":"what happened in the meeting",
+"Desk":"your notes and the proposal mark","Payments":"the first payment","Client portal":"plan, hours, end date"};
+var SRC={"New lead":"Sales Machine","In conversation":"Sales Machine","Meeting booked":"Calendar and meeting report","Proposal sent":"Marked here by hand","Active client":"Client portal","Renewal":"Client portal"};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function money(n){n=Number(n)||0;return "$"+n.toLocaleString("en-US");}
+function day(iso){if(!iso)return"";var d=new Date(iso.length===10?iso+"T12:00:00":iso);if(isNaN(d))return"";
+  var o={month:"short",day:"numeric"};if(d.getFullYear()!==new Date().getFullYear())o.year="numeric";return d.toLocaleDateString("en-US",o);}
+function api(path,opts){return fetch(path,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},opts||{}))
+  .then(function(r){if(r.status===401){location.href="/desk/";throw new Error("signed out");}return r.json();});}
+function idle(c){if(c.idle_days==null)return"";if(c.idle_days<1)return"today";return c.idle_days+(c.idle_days===1?" day":" days")+" quiet";}
+function match(c){
+  if(S.filter==="stuck"&&!c.stuck)return false;
+  if(S.filter==="you"&&!c.attention)return false;
+  if(!S.q)return true;
+  var hay=(c.name+" "+c.business+" "+c.email+" "+c.source+" "+c.detail).toLowerCase(),q=S.q.toLowerCase(),qd=q.replace(/\D/g,"");
+  return hay.indexOf(q)>=0||(qd.length>=4&&String(c.phone||"").indexOf(qd)>=0);
+}
+function cardHtml(c){
+  var t='<span class="tag src">'+esc(c.source||"Unknown source")+'</span>';
+  if(c.attention)t+='<span class="tag you">Needs you</span>';
+  if(c.stuck)t+='<span class="tag warn">'+esc(idle(c))+'</span>';else if(idle(c))t+='<span class="tag">'+esc(idle(c))+'</span>';
+  return '<button type="button" class="card'+(c.stuck?" stuck":"")+'" data-key="'+esc(c.key)+'">'
+   +'<span class="nm">'+esc(c.name||"No name")+'</span>'
+   +(c.detail?'<span class="dt">'+esc(c.detail)+'</span>':"")
+   +'<span class="tags">'+t+'</span>'
+   +'<span class="nx"><span>Next step: </span>'+esc(c.next)+'</span></button>';
+}
+function drawBoard(){
+  var b=S.board,t=b.tiles,h="";
+  h+='<div class="top"><div><div class="eyebrow">MWM CRM</div><h1>Client Journey</h1>'
+   +'<div class="sub">From the first message to the renewal, on one screen.</div></div>'
+   +'<div class="tools"><input class="search" id="q" type="search" placeholder="Search a name, company or phone" aria-label="Search" value="'+esc(S.q)+'">'
+   +'<a class="btn" href="/desk/brief">Morning brief</a><a class="btn" href="/desk/?classic=1">Classic Desk</a></div></div>';
+  if(!b.portal_ok)h+='<div class="msg">The client portal could not be read just now, so plans, hours and renewals are missing. Clients are shown from the lead records.</div>';
+  h+='<div class="tiles">'
+   +tile("New leads in "+t.month,t.leads_month,"all sources")
+   +tile("Meetings ahead",t.meetings_ahead,"on the calendar")
+   +tile("Proposals open",t.proposals_open,"waiting for a signature")
+   +tile("Active clients",t.active_clients,(t.mrr?money(t.mrr)+" a month":"")+(t.renewals?(t.mrr?" · ":"")+t.renewals+" up for renewal":""))
+   +'</div>';
+  h+='<div class="chips"><button type="button" class="chip" data-f="" aria-pressed="'+(S.filter===""?"true":"false")+'">Everyone</button>'
+   +'<button type="button" class="chip" data-f="you" aria-pressed="'+(S.filter==="you"?"true":"false")+'">Needs you · '+t.needs_you+'</button>'
+   +'<button type="button" class="chip warn" data-f="stuck" aria-pressed="'+(S.filter==="stuck"?"true":"false")+'">Quiet for more than '+b.stuck_days+' days · '+t.stuck+'</button></div>';
+  h+='<div class="scroll"><div class="board">';
+  b.stages.forEach(function(s){
+    var all=b.columns[s]||[],list=all.filter(match),lim=S.open[s]||S.q||S.filter?list.length:12;
+    h+='<section class="colm" aria-label="'+esc(s)+'"><div class="colh"><b>'+esc(s)+'</b><span>'+(list.length===all.length?all.length:list.length+" of "+all.length)+'</span></div>'
+     +'<div class="cols">'+esc(SRC[s]||"")+'</div>';
+    if(!list.length)h+='<div class="empty">'+(all.length?"No match here.":"Nobody here right now.")+'</div>';
+    list.slice(0,lim).forEach(function(c){h+=cardHtml(c);});
+    if(list.length>lim)h+='<button type="button" class="more" data-more="'+esc(s)+'">Show all '+list.length+'</button>';
+    h+='</section>';
+  });
+  h+='</div></div>';
+  h+='<div class="side"><span>Not on the board:</span>';
+  b.side.forEach(function(s){var n=(b.columns[s]||[]).filter(match).length;
+    h+='<button type="button" class="chip" data-side="'+esc(s)+'" aria-pressed="'+(S.side===s?"true":"false")+'">'+esc(s)+' · '+n+'</button>';});
+  h+='</div>';
+  var sideNow=S.side||((S.q)?b.side.filter(function(s){return (b.columns[s]||[]).filter(match).length;})[0]:"");
+  if(sideNow){var sl=(b.columns[sideNow]||[]).filter(match);
+    h+='<div class="sidelist">'+sl.slice(0,60).map(cardHtml).join("")+'</div>'+(sl.length>60?'<div class="empty">Showing 60 of '+sl.length+'. Search to narrow it.</div>':"");}
+  h+='<div class="foot"><span>The orange edge marks a card where nothing has moved for more than '+b.stuck_days+' days.</span>'
+   +'<span>Renewal = a plan ending within '+b.renewal_days+' days.</span><span>Updated '+esc(new Date(b.as_of).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))+'</span></div>';
+  app.innerHTML=h;
+  var q=document.getElementById("q");
+  q.addEventListener("input",function(){S.q=q.value.trim();var p=q.selectionStart;drawBoard();var n=document.getElementById("q");n.focus();try{n.setSelectionRange(p,p);}catch(e){}});
+}
+function tile(l,v,n){return '<div class="tile"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div><div class="n">'+esc(n||"")+'</div></div>';}
+function loadBoard(){return api("/desk/crm/api/board").then(function(b){if(!b.ok)throw new Error(b.error||"board");S.board=b;});}
+function showBoard(){
+  if(S.board){drawBoard();return;}
+  app.innerHTML='<div class="sub">Loading…</div>';
+  loadBoard().then(drawBoard).catch(function(e){app.innerHTML='<div class="msg">The board could not load: '+esc(e.message)+'. <a href="/desk/crm">Try again</a></div>';});
+}
+function showPerson(key){
+  app.innerHTML='<div class="sub">Loading…</div>';
+  api("/desk/crm/api/client?key="+encodeURIComponent(key)).then(function(p){
+    if(!p.ok){app.innerHTML='<div class="msg">'+esc(p.error||"Not found")+'. <a href="#">Back to the board</a></div>';return;}
+    drawPerson(p);
+  }).catch(function(e){app.innerHTML='<div class="msg">This page could not load: '+esc(e.message)+'. <a href="#">Back to the board</a></div>';});
+}
+function drawPerson(p){
+  var c=p.card,f=p.facts,h="";
+  h+='<div class="top"><div><a href="#" class="btn small">‹ Back to the board</a>'
+   +'<h1 style="margin-top:12px">'+esc(c.name||"No name")+'</h1>'
+   +'<div class="sub">'+esc([c.stage,c.business,c.source?("came in by "+c.source):""].filter(Boolean).join(" · "))+'</div></div>'
+   +'<div class="tools">'+(c.phone?'<span class="tag">+'+esc(c.phone)+'</span>':"")+(c.email?'<span class="tag">'+esc(c.email)+'</span>':"")+'</div></div>';
+  h+='<div class="steps"><div class="stepg">'+p.steps.map(function(s){
+    return '<div class="step '+esc(s.state)+'"><div class="bar"></div><b>'+esc(s.name)+'</b><span>'+esc(s.when||(s.state==="now"?"now":""))+'</span></div>';}).join("")+'</div></div>';
+  h+='<div class="tiles">';
+  if(f.plan){h+='<div class="tile"><div class="l">Studio hours</div><div class="v">'+esc(num(f.plan.used))+' of '+esc(num(f.plan.hours))+'</div><div class="meter"><i style="width:'+Math.max(0,Math.min(100,Number(f.plan.pct)||0))+'%"></i></div><div class="n">'+esc(num(f.plan.left))+' left</div></div>'
+    +tile("Plan",f.plan.package||"Studio plan",(f.plan.end?(f.plan.days_left<0?"ended ":"ends ")+day(f.plan.end):""))
+    +tile("Monthly value",f.plan.mrr?money(f.plan.mrr):"—","from the plan");}
+  if(f.paid)h+=tile("First payment",f.paid.value?money(f.paid.value):day(f.paid.at)||"Paid",(f.paid.product||"")+(f.paid.value&&f.paid.at?" · "+day(f.paid.at):""));
+  h+=tile("Messages",f.messages,f.from_lead+" from them")+tile("First contact",day(f.first_seen)||"—",c.source||"");
+  h+='</div>';
+  h+='<div class="two"><div class="main"><div class="panel"><h2>Timeline</h2>';
+  if(!p.events.length)h+='<div class="empty">Nothing dated on this record yet.</div>';
+  p.events.forEach(function(e){
+    h+='<div class="ev'+(e.future?" future":"")+'"><div class="d">'+esc(day(e.at)||"no date")+'</div><div><span class="dot" aria-hidden="true" style="background:'+(DOT[e.source]||"#8b93a1")+'"></span></div>'
+     +'<div><div class="t">'+esc(e.text)+'</div><span class="tag">'+esc(e.source)+(e.by?" · "+esc(e.by):"")+'</span></div></div>';});
+  h+='</div>';
+  if(p.conversation.length){h+='<div class="panel"><h2>Latest messages</h2>';
+    p.conversation.forEach(function(t){h+='<div class="bub'+(t.role==="lead"?"":" out")+'"><small>'+esc(t.role==="lead"?(c.name||"Lead"):(t.role==="michael"?"You":"Maya"))+(t.at?" · "+esc(day(t.at)):"")+'</small>'+esc(t.text)+'</div>';});
+    h+='<div class="empty">The full conversation, and replying, are in the <a href="/desk/?classic=1">Classic Desk</a>.</div></div>';}
+  h+='</div><div class="rail">';
+  h+='<div class="next"><div class="k">Next step</div><div class="v">'+esc(c.next)+'</div>'+(c.detail?'<div class="n">'+esc(c.detail)+'</div>':"")
+   +(c.stuck?'<div class="n">Nothing has moved for '+esc(c.idle_days)+' days.</div>':"")+'</div>';
+  if(p.can_edit&&["Active client","Renewal","Ended"].indexOf(c.stage)<0){
+    h+='<div class="panel"><h2>Proposal</h2>'+(p.proposal
+      ?'<div class="note" style="border:0;padding-top:0">Marked as sent '+esc(day(p.proposal.at))+(p.proposal.note?" · "+esc(p.proposal.note):"")+'</div><button type="button" class="btn small" id="propOff">Remove the mark</button>'
+      :'<div class="sub" style="margin-bottom:8px">When the proposal goes out, mark it here and the card moves to "Proposal sent".</div><button type="button" class="btn dark small" id="propOn">Mark proposal as sent</button>')+'</div>';}
+  h+='<div class="panel"><h2>Notes</h2>';
+  if(p.can_edit){h+='<label for="nt" class="sub" style="display:block;margin-bottom:6px">Add a note about this person</label><textarea id="nt"></textarea>'
+    +'<button type="button" class="btn dark small" id="ntSave" style="margin-top:8px">Save note</button><div id="ntMsg" class="empty"></div>';}
+  else h+='<div class="empty">This person is in the client portal but has no lead record yet, so notes cannot be saved here.</div>';
+  p.notes.forEach(function(n){h+='<div class="note">'+esc(n.text)+'<small>'+esc([n.by,day(n.at)].filter(Boolean).join(" · "))+'</small></div>';});
+  h+='</div><div class="panel"><h2>Where each line comes from</h2>';
+  p.sources.forEach(function(s){h+='<div class="leg"><span class="dot" aria-hidden="true" style="background:'+(DOT[s]||"#8b93a1")+';margin-top:3px"></span><div><b>'+esc(s)+'</b> <span class="sub">· '+esc(WHAT[s]||"")+'</span></div></div>';});
+  h+='<div class="empty">Nothing is typed twice. This page reads what those systems already hold.</div></div>';
+  h+='</div></div>';
+  app.innerHTML=h;
+  window.scrollTo(0,0);
+  var save=document.getElementById("ntSave");
+  if(save)save.addEventListener("click",function(){
+    var v=document.getElementById("nt").value.trim(),m=document.getElementById("ntMsg");if(!v){m.textContent="Write something first.";return;}
+    save.disabled=true;api("/desk/crm/api/note",{method:"POST",body:JSON.stringify({key:c.key,text:v})}).then(function(r){
+      if(r.ok){S.board=null;showPerson(c.key);}else{m.textContent=r.error||"Not saved.";save.disabled=false;}
+    }).catch(function(){m.textContent="Not saved. Try again.";save.disabled=false;});});
+  function prop(on){api("/desk/crm/api/proposal",{method:"POST",body:JSON.stringify({key:c.key,on:on?"1":"0"})}).then(function(){S.board=null;showPerson(c.key);});}
+  var a=document.getElementById("propOn"),o=document.getElementById("propOff");
+  if(a)a.addEventListener("click",function(){a.disabled=true;prop(true);});
+  if(o)o.addEventListener("click",function(){o.disabled=true;prop(false);});
+}
+function num(n){n=Number(n)||0;return n===Math.round(n)?String(n):n.toFixed(1);}
+function route(){var m=/^#c=(.+)$/.exec(location.hash);if(m)showPerson(decodeURIComponent(m[1]));else showBoard();}
+app.addEventListener("click",function(ev){
+  var el=ev.target.closest("[data-key],[data-f],[data-more],[data-side]");if(!el)return;
+  if(el.hasAttribute("data-key")){location.hash="c="+encodeURIComponent(el.getAttribute("data-key"));}
+  else if(el.hasAttribute("data-f")){S.filter=el.getAttribute("data-f");drawBoard();}
+  else if(el.hasAttribute("data-more")){S.open[el.getAttribute("data-more")]=true;drawBoard();}
+  else if(el.hasAttribute("data-side")){var s=el.getAttribute("data-side");S.side=(S.side===s?"":s);drawBoard();}
+});
+window.addEventListener("hashchange",route);
+route();
+setInterval(function(){if(!location.hash&&!document.hidden&&!S.q)loadBoard().then(function(){if(!location.hash)drawBoard();}).catch(function(){});},120000);
+})();
+</script>
+</body>
+</html>
