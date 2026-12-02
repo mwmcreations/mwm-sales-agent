@@ -12,13 +12,20 @@ the booking on the record, the meeting report, the payment, and the studio
 portal ledger (plan, hours, end date). Pure functions first; `register()` mounts
 the page and its small API behind the Desk's own sign-in.
 
-Phase 2 (not here): Stripe payments line by line, deliveries, portal sessions
-by date. Phase 3: deal value and forecast, tasks, reports, tags.
+PATCH #297 adds what he asked for the morning it went live: payments read from
+Stripe (what each client pays, when the next charge is, every invoice) and
+studio use read from the calendar (last session, next one booked), so a client
+who pays and does not come in is marked. Read only (crm_pay.py).
+
+(#296 listed "Stripe payments line by line" as phase 2; this is it.)
+
+Still to come: deliveries, deal value and forecast, tasks, reports, tags.
 """
 import json
 import os
 from datetime import datetime
 
+import crm_pay as _p
 import desk as _d
 
 JOURNEY = ("New lead", "In conversation", "Meeting booked", "Proposal sent", "Active client", "Renewal")
@@ -33,8 +40,9 @@ SOURCES = {
     "chase_stop": "Sales Machine", "offer": "Sales Machine",
     "booked": "Calendar", "outcome": "Meeting report", "paid": "Payments",
     "note": "Desk", "stage": "Desk", "proposal": "Desk", "portal": "Client portal",
+    "invoice": "Stripe", "session": "Calendar", "pay_link": "Desk",
 }
-SOURCE_ORDER = ("Sales Machine", "Calendar", "Meeting report", "Desk", "Payments", "Client portal")
+SOURCE_ORDER = ("Sales Machine", "Calendar", "Meeting report", "Desk", "Payments", "Stripe", "Client portal")
 
 
 def source_for(kind):
@@ -135,9 +143,39 @@ def _short_date(iso_s):
     return d.strftime("%b %d").replace(" 0", " ") if d else ""
 
 
-def card(view, rec=None, client=None, now=None):
+def pay_link_of(rec):
+    return str((rec or {}).get("stripe_customer") or "").strip() if isinstance(rec, dict) else ""
+
+
+def apply_pay_link(rec, customer_id, by, now, label=""):
+    """Tie a record to a Stripe customer by hand (when the name and email in
+    Stripe are a company's and the record is a person's), or untie it."""
+    cid = str(customer_id or "").strip()
+    if cid and not cid.startswith("cus_"):
+        return {"ok": False, "error": "not a Stripe customer id"}
+    if cid:
+        rec["stripe_customer"] = cid
+        _d._log(rec, "pay_link", "Linked to Stripe" + (f" — {' '.join(str(label).split())[:80]}" if label else ""), by, now)
+        return {"ok": True, "stripe_customer": cid}
+    had = bool(rec.pop("stripe_customer", None))
+    if had:
+        _d._log(rec, "pay_link", "Stripe link removed", by, now)
+    return {"ok": True, "stripe_customer": "", "removed": had}
+
+
+def person_subs(view, rec, client, subs):
+    """This person's live Stripe subscriptions (see crm_pay.match)."""
+    if not subs:
+        return []
+    view = view or {}
+    return _p.match(subs, name=view.get("name"), business=view.get("business"),
+                    emails=[view.get("email"), (client or {}).get("email")], link=pay_link_of(rec))
+
+
+def card(view, rec=None, client=None, now=None, pay=None, use=None):
     """One card for the board: who, where they came from, how long nothing has
-    moved, and the next step in plain words."""
+    moved, and the next step in plain words. `pay` is crm_pay.summary() for the
+    person, `use` is crm_pay.use_of() — both optional."""
     view = view or {}
     rec = rec if isinstance(rec, dict) else {}
     stage = journey_stage(view, rec, client, now)
@@ -209,6 +247,12 @@ def card(view, rec=None, client=None, now=None):
         nxt = "Closed"
 
     stuck = bool(idle is not None and idle > STUCK_DAYS and stage in JOURNEY[:4])
+    is_client_now = stage in ("Active client", "Renewal")
+    not_using = bool(is_client_now and _p.unused(pay, use, has_plan=True))
+    if pay and pay.get("late"):
+        attention = True
+    if not_using:
+        attention = True
     return {
         "key": str(view.get("key") or ""), "name": str(view.get("name") or ""),
         "business": str(view.get("business") or ""), "source": str(view.get("source") or ""),
@@ -218,7 +262,14 @@ def card(view, rec=None, client=None, now=None):
         "first_seen": str(view.get("first_seen") or ""), "last_activity": str(view.get("last_activity") or ""),
         "meeting_at": str(bk.get("slot_at") or ""), "meeting_passed": bool(bk.get("passed")),
         "has_proposal": bool(prop),
-        "mrr": int((client or {}).get("mrr") or 0), "days_left": (client or {}).get("days_left"),
+        "mrr": int(pay["monthly"]) if pay else int((client or {}).get("mrr") or 0),
+        "mrr_from": "stripe" if pay else ("plan" if client else ""),
+        "days_left": (client or {}).get("days_left"),
+        "pay": ({"line": pay["line"], "late": pay["late"], "soon": pay["soon"], "next_at": pay["next_at"],
+                 "next_in_days": pay["next_in_days"], "monthly": pay["monthly"]} if pay else None),
+        "use": ({"last": use.get("last") or "", "next": use.get("next") or "", "days_since": use.get("days_since")}
+                if (use and is_client_now) else None),
+        "unused": not_using, "unused_line": _p.unused_line(use) if not_using else "",
         "phone": str(view.get("phone") or ""), "email": str(view.get("email") or ""),
     }
 
@@ -260,11 +311,22 @@ def _in_month(iso_s, now):
     return bool(d and d.year == now.year and d.month == now.month)
 
 
-def board(lead_data, conversation_history, ig_history, ledger=None, manual_keys=None, dnc_keys=None, now=None):
+def board(lead_data, conversation_history, ig_history, ledger=None, manual_keys=None, dnc_keys=None, now=None,
+          subs=None, sessions=None, today=None, sessions_window=None):
     """Every record on the journey. `ledger` is desk.clients(...) or None when
     the portal could not be read (the board still draws; clients fall back to
-    the lead records)."""
+    the lead records). `subs` = crm_pay.subs_from(Stripe) or None when Stripe
+    could not be read; `sessions` = crm_pay.sessions_by_name(calendar) or None."""
     now = now or datetime.now()
+    today = today or _p.today_et()
+    matched = set()
+
+    def _extras(v, rec, client):
+        mine = person_subs(v, rec, client, subs)
+        matched.update(s["id"] for s in mine)
+        pay = _p.summary(mine, today)
+        use = _p.use_of(sessions, v.get("name"), today, sessions_window) if sessions is not None else None
+        return pay, use
     views = _d._views(lead_data, conversation_history, ig_history, manual_keys, dnc_keys, now=now)
     try:
         losers = _d.twin_losers(views)     # the same person under two keys shows once
@@ -276,15 +338,26 @@ def board(lead_data, conversation_history, ig_history, ledger=None, manual_keys=
         if v.get("key") in losers:
             continue
         rec = (lead_data or {}).get(v.get("key"))
-        c = card(v, rec, by_key.get(str(v.get("key") or "")), now)
+        client = by_key.get(str(v.get("key") or ""))
+        pay, use = _extras(v, rec, client)
+        c = card(v, rec, client, now, pay=pay, use=use)
         cols[c["stage"]].append(c)
     for row in loose:
-        c = card(_portal_view(row), {}, row, now)
+        pv = _portal_view(row)
+        pay, use = _extras(pv, {}, row)
+        c = card(pv, {}, row, now, pay=pay, use=use)
         cols[c["stage"]].append(c)
     for s in cols:
         cols[s].sort(key=_sort_key)
     journey_cards = [c for s in JOURNEY for c in cols[s]]
     summary = (ledger or {}).get("summary") or {}
+    live = [s for s in (subs or []) if s.get("live")]
+    soon = [s for s in live if not s["late"] and (lambda d: d is not None and 0 <= d <= _p.SOON_DAYS)(_p.days_until(s.get("next_at"), today))
+            and not (s.get("ends_at") and s["ends_at"] == s.get("next_at"))]
+    unmatched = [{"customer_id": s["customer_id"], "name": s["name"] or s["email"] or s["customer_id"], "email": s["email"],
+                  "monthly": s["monthly"], "late": s["late"], "line": _p.charge_line(s, today)}
+                 for s in live if s["id"] not in matched]
+    clients_now = cols["Active client"] + cols["Renewal"]
     tiles = {
         "leads_month": sum(1 for s in JOURNEY + SIDE for c in cols[s]
                            if c["stage"] != "Ended" and not c["key"].startswith("portal:") and _in_month(c["first_seen"], now)),
@@ -293,14 +366,21 @@ def board(lead_data, conversation_history, ig_history, ledger=None, manual_keys=
         "proposals_open": len(cols["Proposal sent"]),
         "active_clients": len(cols["Active client"]) + len(cols["Renewal"]),
         "renewals": len(cols["Renewal"]),
-        "mrr": int(summary.get("mrr") or 0),
+        "mrr": sum(int(s["monthly"] or 0) for s in live) if subs is not None else int(summary.get("mrr") or 0),
+        "mrr_from": "stripe" if subs is not None else "plans",
+        "subscriptions": len(live),
+        "charges_soon": len(soon), "charges_soon_amount": round(sum(float(s["amount"]) for s in soon), 2),
+        "late": sum(1 for s in live if s["late"]),
+        "unused": sum(1 for c in clients_now if c["unused"]),
         "stuck": sum(1 for c in journey_cards if c["stuck"]),
         "needs_you": sum(1 for c in journey_cards if c["attention"]),
     }
     return {"stages": list(JOURNEY), "side": list(SIDE), "columns": cols,
             "counts": {s: len(cols[s]) for s in cols}, "tiles": tiles,
             "stuck_days": STUCK_DAYS, "renewal_days": RENEWAL_DAYS,
-            "portal_ok": ledger is not None, "as_of": now.isoformat()}
+            "portal_ok": ledger is not None, "pay_ok": subs is not None, "use_ok": sessions is not None,
+            "unmatched": unmatched, "soon_days": _p.SOON_DAYS, "unused_days": _p.UNUSED_DAYS,
+            "as_of": now.isoformat(), "as_of_utc": datetime.utcnow().isoformat() + "Z"}
 
 
 def steps(c, view, rec, client):
@@ -327,9 +407,11 @@ def steps(c, view, rec, client):
     return out
 
 
-def events(view, rec, turns, client):
+def events(view, rec, turns, client, hist=None, session_days=None, today=None):
     """The dated line of everything that happened, oldest first, each tagged
-    with the system it came from. Undated lines (old records) go last."""
+    with the system it came from. Undated lines (old records) go last.
+    `hist` = crm_pay.history() for the person, `session_days` = their studio
+    days from the calendar."""
     tl = _d.timeline(view, rec, turns)
     ev = []
     for e in tl.get("events") or []:
@@ -348,13 +430,25 @@ def events(view, rec, turns, client):
             word = "ended" if (dl is not None and dl < 0) else "ends"
             ev.append({"at": client["end"], "kind": "portal", "text": f"Plan {word} — {pkg}", "source": "Client portal", "by": "",
                        "future": bool(dl is not None and dl >= 0)})
+    for r in ((hist or {}).get("rows") or []):
+        word = {"paid": "Paid", "failed": "Payment failed", "open": "Invoice open", "uncollectible": "Not collected"}.get(r["status"], r["status"].title())
+        ev.append({"at": r["at"], "kind": "invoice", "text": f"{word} {_p._money(r['paid'] if r['status'] == 'paid' else r['amount'])}",
+                   "source": "Stripe", "by": "", "bad": r["status"] != "paid"})
+    t = (today or _p.today_et()).isoformat()
+    for d in (session_days or []):
+        ev.append({"at": d, "kind": "session", "text": "Studio session" + (" booked" if d > t else ""), "source": "Calendar", "by": "",
+                   "future": d > t})
     ev.sort(key=lambda e: _d.epoch(e["at"]) if e["at"] else float("inf"))
     return ev
 
 
-def client_page(key, lead_data, conversation_history, ig_history, ledger=None, manual_keys=None, dnc_keys=None, now=None):
-    """Everything about one person. None when the key is nobody."""
+def client_page(key, lead_data, conversation_history, ig_history, ledger=None, manual_keys=None, dnc_keys=None, now=None,
+                subs=None, sessions=None, today=None, sessions_window=None, invoices_for=None):
+    """Everything about one person. None when the key is nobody.
+    `invoices_for(customer_id)` returns Stripe's invoice list for one customer
+    (or None); it is only called for a person who has a subscription or a link."""
     now = now or datetime.now()
+    today = today or _p.today_et()
     by_key, loose = _client_map(ledger)
     key = str(key or "")
     if key.startswith("portal:"):
@@ -372,7 +466,19 @@ def client_page(key, lead_data, conversation_history, ig_history, ledger=None, m
         view = _d.lead_view(key, rec, turns, manual=(key in mk or (pk and pk in mk)),
                             dnc=(key in dk or (pk and pk in dk)), now=now)
         client = by_key.get(key)
-    c = card(view, rec, client, now)
+    mine = person_subs(view, rec, client, subs)
+    pay = _p.summary(mine, today)
+    use = _p.use_of(sessions, view.get("name"), today, sessions_window) if sessions is not None else None
+    c = card(view, rec, client, now, pay=pay, use=use)
+    cust = pay_link_of(rec) or (pay or {}).get("customer_id") or ""
+    hist = None
+    if cust and callable(invoices_for):
+        try:
+            raw = invoices_for(cust)
+            hist = _p.history(raw) if raw is not None else None
+        except Exception:
+            hist = None
+    days = (sessions or {}).get(_p._norm(view.get("name"))) or []
     paid = view.get("paid") or {}
     facts = {
         "messages": len(turns),
@@ -391,8 +497,18 @@ def client_page(key, lead_data, conversation_history, ig_history, ledger=None, m
             notes.append({"text": str(n), "by": "", "at": ""})
     talk = [{"role": str(t.get("role") or ""), "text": str(t.get("text") or "")[:600], "at": str(t.get("at") or "")}
             for t in turns[-8:] if isinstance(t, dict)]
+    others = [{"customer_id": s["customer_id"], "name": s["name"] or s["email"] or s["customer_id"], "email": s["email"],
+               "line": _p.charge_line(s, today)} for s in (subs or []) if s.get("live") and s["customer_id"] != cust]
+    seen = set()
+    others = [o for o in others if not (o["customer_id"] in seen or seen.add(o["customer_id"]))]
     return {"card": c, "steps": steps(c, view, rec, client), "facts": facts,
-            "events": events(view, rec, turns, client), "sources": list(SOURCE_ORDER),
+            "pay": ({"monthly": pay["monthly"], "late": pay["late"], "line": pay["line"], "next_at": pay["next_at"],
+                     "subs": [dict({k: s[k] for k in ("status", "amount", "every", "monthly", "next_at", "started", "ends_at", "late", "by_invoice")},
+                                   line=_p.charge_line(s, today)) for s in pay["subs"]]} if pay else None),
+            "history": hist, "pay_ok": subs is not None, "use_ok": sessions is not None,
+            "pay_linked": bool(pay_link_of(rec)), "pay_options": others if (subs is not None and not key.startswith("portal:")) else [],
+            "use": use, "unused_line": c["unused_line"],
+            "events": events(view, rec, turns, client, hist=hist, session_days=days, today=today), "sources": list(SOURCE_ORDER),
             "notes": notes[::-1], "conversation": talk, "proposal": proposal_of(rec),
             "can_edit": not key.startswith("portal:"),
             "temperature": str(view.get("temperature") or ""), "qualified": bool(view.get("qualified")),
@@ -405,12 +521,58 @@ def page_html():
         return f.read()
 
 
+CACHE_S = 600           # Stripe and the calendar are read at most once in this many seconds
+SESSIONS_BACK_DAYS = 200
+SESSIONS_AHEAD_DAYS = 90
+_CACHE = {"subs": {"at": 0.0, "val": None}, "sessions": {"at": 0.0, "val": None}, "inv": {}}
+
+
+def _cached(slot, fetch, now_s, ttl=CACHE_S):
+    """Last good value for `ttl` seconds; a failed read keeps the old value
+    (and returns None only when there never was one)."""
+    if slot["val"] is not None and now_s - slot["at"] < ttl:
+        return slot["val"]
+    try:
+        val = fetch()
+    except Exception as e:
+        print(f"[CRM] read failed: {e!r}")
+        val = None
+    if val is not None:
+        slot.update(at=now_s, val=val)
+    return slot["val"]
+
+
 def register(app, auth_ok, lead_data, conversation_history, ig_history, portal_clients=None,
-             package_by_name=None, manual_keys=None, report_error=None, home_on=None):
+             package_by_name=None, manual_keys=None, report_error=None, home_on=None,
+             stripe_get=None, calendar_events=None):
     """Mount /desk/crm (the page) and its API behind the Desk's sign-in.
     `auth_ok()` is the app's own Desk check; `portal_clients()` is the cached
-    portal read; `home_on()` says whether /desk/ should open on the journey."""
+    portal read; `home_on()` says whether /desk/ should open on the journey.
+    PATCH #297: `stripe_get(endpoint, params)` is the app's read-only Stripe GET;
+    `calendar_events(start, end)` returns [{summary, start}] from the studio
+    calendar. Both optional; without them the board draws as before."""
     from flask import request, jsonify, redirect, Response
+    import time as _time
+
+    def _subs():
+        if not callable(stripe_get):
+            return None
+        return _cached(_CACHE["subs"], lambda: _p.subs_from(
+            stripe_get("subscriptions", {"status": "all", "limit": 100, "expand[]": "data.customer"})), _time.time())
+
+    def _sessions():
+        if not callable(calendar_events):
+            return None
+        t = _p.today_et()
+        from datetime import timedelta as _td
+        return _cached(_CACHE["sessions"], lambda: _p.sessions_by_name(
+            calendar_events(t - _td(days=SESSIONS_BACK_DAYS), t + _td(days=SESSIONS_AHEAD_DAYS))), _time.time())
+
+    def _invoices(customer_id):
+        if not callable(stripe_get) or not str(customer_id).startswith("cus_"):
+            return None
+        slot = _CACHE["inv"].setdefault(str(customer_id), {"at": 0.0, "val": None})
+        return _cached(slot, lambda: stripe_get("invoices", {"customer": customer_id, "limit": 36}), _time.time())
 
     def _err(where, exc):
         print(f"[CRM] {where}: {exc!r}")
@@ -472,7 +634,8 @@ def register(app, auth_ok, lead_data, conversation_history, ig_history, portal_c
             return _deny()
         try:
             return jsonify(dict(ok=True, **board(lead_data, conversation_history, ig_history,
-                                                 ledger=_ledger(), manual_keys=_manual())))
+                                                 ledger=_ledger(), manual_keys=_manual(),
+                                                 subs=_subs(), sessions=_sessions(), sessions_window=SESSIONS_BACK_DAYS)))
         except Exception as e:
             _err("board", e)
             return jsonify({"ok": False, "error": repr(e)}), 500
@@ -483,7 +646,8 @@ def register(app, auth_ok, lead_data, conversation_history, ig_history, portal_c
             return _deny()
         try:
             page = client_page(request.args.get("key", ""), lead_data, conversation_history, ig_history,
-                               ledger=_ledger(), manual_keys=_manual())
+                               ledger=_ledger(), manual_keys=_manual(), subs=_subs(), sessions=_sessions(),
+                               sessions_window=SESSIONS_BACK_DAYS, invoices_for=_invoices)
             if page is None:
                 return jsonify({"ok": False, "error": "no such person"}), 404
             return jsonify(dict(ok=True, **page))
@@ -529,5 +693,25 @@ def register(app, auth_ok, lead_data, conversation_history, ig_history, portal_c
             _err("proposal", e)
             return jsonify({"ok": False, "error": repr(e)}), 500
 
-    print("[CRM] mounted at /desk/crm (client journey, phase 1)")
+    @app.route("/desk/crm/api/pay-link", methods=["POST"])
+    def crm_api_pay_link():
+        if not auth_ok():
+            return _deny()
+        b = _body()
+        key, rec = str(b.get("key") or ""), _rec(b.get("key"))
+        if rec is None:
+            return jsonify({"ok": False, "error": "no such person"}), 404
+        try:
+            cid = str(b.get("customer_id") or "").strip()
+            if cid and cid not in {s["customer_id"] for s in (_subs() or [])}:
+                return jsonify({"ok": False, "error": "that Stripe customer has no live subscription"}), 400
+            res = apply_pay_link(rec, cid, _by(), datetime.now(), label=b.get("label") or "")
+            if res.get("ok"):
+                lead_data[key] = rec
+            return jsonify(res), (200 if res.get("ok") else 400)
+        except Exception as e:
+            _err("pay_link", e)
+            return jsonify({"ok": False, "error": repr(e)}), 500
+
+    print("[CRM] mounted at /desk/crm (client journey: stages, payments, studio use)")
     return True

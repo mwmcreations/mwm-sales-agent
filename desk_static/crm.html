@@ -49,6 +49,17 @@ h1{margin:2px 0 2px;font-size:28px;line-height:1.15;letter-spacing:-.01em}
 .tag.you{background:var(--dark);color:#fff}
 .nx{font-size:12px;border-top:1px solid #ebe9e3;padding-top:6px}
 .nx span{color:var(--mute)}
+.pay{font-size:12px;font-weight:600;color:#14532d}.pay.late{color:var(--warn-ink)}
+table.inv{width:100%;border-collapse:collapse;font-size:13px}
+table.inv th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}
+table.inv td{padding:7px 8px 7px 0;border-bottom:1px solid #f0eee8}
+table.inv td.num,table.inv th.num{text-align:right;font-variant-numeric:tabular-nums}
+.st{font-size:11px;font-weight:700;border-radius:5px;padding:2px 7px;background:#e7f6ec;color:#14532d}.st.bad{background:var(--warn-bg);color:var(--warn-ink)}
+.loose{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.loose div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
+.loose small{display:block;color:var(--mute)}
+select{min-height:44px;width:100%;border:1px solid #c9cdd6;border-radius:8px;padding:0 10px;font:inherit;background:#fff;color:var(--ink)}
+.warnbox{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:9px 11px;font-size:13px;font-weight:600}
 .more{align-self:flex-start;border:0;background:none;color:#1d4ed8;font-weight:600;font-size:13px;min-height:36px;padding:0}
 .empty{font-size:12px;color:var(--mute);padding:6px 2px}
 .side{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
@@ -94,10 +105,10 @@ textarea{width:100%;min-height:76px;border:1px solid #c9cdd6;border-radius:8px;p
 (function(){
 "use strict";
 var app=document.getElementById("app"),S={board:null,q:"",filter:"",open:{},side:""};
-var DOT={"Sales Machine":"#1d4ed8","Calendar":"#0f766e","Meeting report":"#0f766e","Desk":"#7c3aed","Payments":"#b45309","Client portal":"#be185d"};
+var DOT={"Sales Machine":"#1d4ed8","Calendar":"#0f766e","Meeting report":"#0f766e","Desk":"#7c3aed","Payments":"#b45309","Stripe":"#15803d","Client portal":"#be185d"};
 var WHAT={"Sales Machine":"lead, conversation, follow-up","Calendar":"meetings booked","Meeting report":"what happened in the meeting",
-"Desk":"your notes and the proposal mark","Payments":"the first payment","Client portal":"plan, hours, end date"};
-var SRC={"New lead":"Sales Machine","In conversation":"Sales Machine","Meeting booked":"Calendar and meeting report","Proposal sent":"Marked here by hand","Active client":"Client portal","Renewal":"Client portal"};
+"Desk":"your notes and the proposal mark","Payments":"the first payment","Stripe":"subscription, every invoice, next charge","Client portal":"plan, hours, end date"};
+var SRC={"New lead":"Sales Machine","In conversation":"Sales Machine","Meeting booked":"Calendar and meeting report","Proposal sent":"Marked here by hand","Active client":"Client portal, Stripe and calendar","Renewal":"Client portal, Stripe and calendar"};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function money(n){n=Number(n)||0;return "$"+n.toLocaleString("en-US");}
 function day(iso){if(!iso)return"";var d=new Date(iso.length===10?iso+"T12:00:00":iso);if(isNaN(d))return"";
@@ -108,6 +119,8 @@ function idle(c){if(c.idle_days==null)return"";if(c.idle_days<1)return"today";re
 function match(c){
   if(S.filter==="stuck"&&!c.stuck)return false;
   if(S.filter==="you"&&!c.attention)return false;
+  if(S.filter==="unused"&&!c.unused)return false;
+  if(S.filter==="late"&&!(c.pay&&c.pay.late))return false;
   if(!S.q)return true;
   var hay=(c.name+" "+c.business+" "+c.email+" "+c.source+" "+c.detail).toLowerCase(),q=S.q.toLowerCase(),qd=q.replace(/\D/g,"");
   return hay.indexOf(q)>=0||(qd.length>=4&&String(c.phone||"").indexOf(qd)>=0);
@@ -115,12 +128,16 @@ function match(c){
 function cardHtml(c){
   var t='<span class="tag src">'+esc(c.source||"Unknown source")+'</span>';
   if(c.attention)t+='<span class="tag you">Needs you</span>';
+  if(c.pay&&c.pay.late)t+='<span class="tag warn">Payment late</span>';
+  if(c.unused)t+='<span class="tag warn">Paying, not using</span>';
   if(c.stuck)t+='<span class="tag warn">'+esc(idle(c))+'</span>';else if(idle(c))t+='<span class="tag">'+esc(idle(c))+'</span>';
   return '<button type="button" class="card'+(c.stuck?" stuck":"")+'" data-key="'+esc(c.key)+'">'
    +'<span class="nm">'+esc(c.name||"No name")+'</span>'
    +(c.detail?'<span class="dt">'+esc(c.detail)+'</span>':"")
    +'<span class="tags">'+t+'</span>'
-   +'<span class="nx"><span>Next step: </span>'+esc(c.next)+'</span></button>';
+   +'<span class="nx"><span>Next step: </span>'+esc(c.next)+'</span>'
+   +(c.unused?'<span class="pay late">'+esc(c.unused_line)+'</span>':"")
+   +(c.pay?'<span class="pay'+(c.pay.late?" late":"")+'">'+esc(c.pay.line)+'</span>':"")+'</button>';
 }
 function drawBoard(){
   var b=S.board,t=b.tiles,h="";
@@ -128,16 +145,22 @@ function drawBoard(){
    +'<div class="sub">From the first message to the renewal, on one screen.</div></div>'
    +'<div class="tools"><input class="search" id="q" type="search" placeholder="Search a name, company or phone" aria-label="Search" value="'+esc(S.q)+'">'
    +'<a class="btn" href="/desk/brief">Morning brief</a><a class="btn" href="/desk/?classic=1">Classic Desk</a></div></div>';
+  if(!b.pay_ok)h+='<div class="msg">Stripe could not be read just now, so payments are missing from this view.</div>';
+  if(!b.use_ok)h+='<div class="msg">The calendar could not be read just now, so studio sessions are missing from this view.</div>';
   if(!b.portal_ok)h+='<div class="msg">The client portal could not be read just now, so plans, hours and renewals are missing. Clients are shown from the lead records.</div>';
   h+='<div class="tiles">'
    +tile("New leads in "+t.month,t.leads_month,"all sources")
    +tile("Meetings ahead",t.meetings_ahead,"on the calendar")
    +tile("Proposals open",t.proposals_open,"waiting for a signature")
-   +tile("Active clients",t.active_clients,(t.mrr?money(t.mrr)+" a month":"")+(t.renewals?(t.mrr?" · ":"")+t.renewals+" up for renewal":""))
+   +tile("Active clients",t.active_clients,(t.renewals?t.renewals+" up for renewal":"plans in the client portal"))
+   +tile("Monthly subscriptions",t.mrr?money(t.mrr):"—",t.mrr_from==="stripe"?(t.subscriptions+" live in Stripe"+(t.late?" · "+t.late+" late":"")):"estimated from plan names")
+   +(b.pay_ok?tile("Charges in the next "+b.soon_days+" days",t.charges_soon,t.charges_soon?money(t.charges_soon_amount)+" expected":"nothing scheduled"):"")
    +'</div>';
   h+='<div class="chips"><button type="button" class="chip" data-f="" aria-pressed="'+(S.filter===""?"true":"false")+'">Everyone</button>'
    +'<button type="button" class="chip" data-f="you" aria-pressed="'+(S.filter==="you"?"true":"false")+'">Needs you · '+t.needs_you+'</button>'
-   +'<button type="button" class="chip warn" data-f="stuck" aria-pressed="'+(S.filter==="stuck"?"true":"false")+'">Quiet for more than '+b.stuck_days+' days · '+t.stuck+'</button></div>';
+   +'<button type="button" class="chip warn" data-f="stuck" aria-pressed="'+(S.filter==="stuck"?"true":"false")+'">Quiet for more than '+b.stuck_days+' days · '+t.stuck+'</button>'
+   +(b.pay_ok&&b.use_ok?'<button type="button" class="chip warn" data-f="unused" aria-pressed="'+(S.filter==="unused"?"true":"false")+'">Paying, not using · '+t.unused+'</button>':"")
+   +(t.late?'<button type="button" class="chip warn" data-f="late" aria-pressed="'+(S.filter==="late"?"true":"false")+'">Payment late · '+t.late+'</button>':"")+'</div>';
   h+='<div class="scroll"><div class="board">';
   b.stages.forEach(function(s){
     var all=b.columns[s]||[],list=all.filter(match),lim=S.open[s]||S.q||S.filter?list.length:12;
@@ -156,8 +179,12 @@ function drawBoard(){
   var sideNow=S.side||((S.q)?b.side.filter(function(s){return (b.columns[s]||[]).filter(match).length;})[0]:"");
   if(sideNow){var sl=(b.columns[sideNow]||[]).filter(match);
     h+='<div class="sidelist">'+sl.slice(0,60).map(cardHtml).join("")+'</div>'+(sl.length>60?'<div class="empty">Showing 60 of '+sl.length+'. Search to narrow it.</div>':"");}
+  if(b.unmatched&&b.unmatched.length&&!S.q&&!S.filter){
+    h+='<div><div class="colh" style="margin-bottom:8px"><b>In Stripe, not linked to anyone on the board</b><span>'+b.unmatched.length+'</span></div><div class="loose">'
+     +b.unmatched.map(function(u){return '<div><b>'+esc(u.name)+'</b><small>'+esc(u.email)+'</small><span class="pay'+(u.late?" late":"")+'">'+esc(u.line)+'</span></div>';}).join("")
+     +'</div><div class="empty">To link one, open the person on the board and choose it under Payments.</div></div>';}
   h+='<div class="foot"><span>The orange edge marks a card where nothing has moved for more than '+b.stuck_days+' days.</span>'
-   +'<span>Renewal = a plan ending within '+b.renewal_days+' days.</span><span>Updated '+esc(new Date(b.as_of).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))+'</span></div>';
+   +'<span>Renewal = a plan ending within '+b.renewal_days+' days.</span><span>Paying, not using = no studio session for more than '+b.unused_days+' days and none booked.</span><span>Updated '+esc(new Date(b.as_of_utc||b.as_of).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))+'</span></div>';
   app.innerHTML=h;
   var q=document.getElementById("q");
   q.addEventListener("input",function(){S.q=q.value.trim();var p=q.selectionStart;drawBoard();var n=document.getElementById("q");n.focus();try{n.setSelectionRange(p,p);}catch(e){}});
@@ -187,14 +214,27 @@ function drawPerson(p){
   h+='<div class="tiles">';
   if(f.plan){h+='<div class="tile"><div class="l">Studio hours</div><div class="v">'+esc(num(f.plan.used))+' of '+esc(num(f.plan.hours))+'</div><div class="meter"><i style="width:'+Math.max(0,Math.min(100,Number(f.plan.pct)||0))+'%"></i></div><div class="n">'+esc(num(f.plan.left))+' left</div></div>'
     +tile("Plan",f.plan.package||"Studio plan",(f.plan.end?(f.plan.days_left<0?"ended ":"ends ")+day(f.plan.end):""))
-    +tile("Monthly value",f.plan.mrr?money(f.plan.mrr):"—","from the plan");}
+    +(p.pay?"":tile("Monthly value",f.plan.mrr?money(f.plan.mrr):"—","estimated from the plan name"));}
+  if(p.pay)h+=tile("Monthly value",money(p.pay.monthly),"from Stripe")+tile("Next charge",p.pay.late?"Late":(day(p.pay.next_at)||"—"),p.pay.line);
+  if(p.history)h+=tile("Total paid",money(p.history.total_paid),p.history.paid_count+" payments"+(p.history.paid_in_a_row>1?" · "+p.history.paid_in_a_row+" in a row":"")+(p.history.more?" (latest 36)":""));
   if(f.paid)h+=tile("First payment",f.paid.value?money(f.paid.value):day(f.paid.at)||"Paid",(f.paid.product||"")+(f.paid.value&&f.paid.at?" · "+day(f.paid.at):""));
   h+=tile("Messages",f.messages,f.from_lead+" from them")+tile("First contact",day(f.first_seen)||"—",c.source||"");
   h+='</div>';
-  h+='<div class="two"><div class="main"><div class="panel"><h2>Timeline</h2>';
+  h+='<div class="two"><div class="main">';
+  if(c.unused)h+='<div class="warnbox">Paying, not using: '+esc(c.unused_line)+(p.pay?". "+esc(p.pay.line)+".":"")+'</div>';
+  if(p.pay||p.history){h+='<div class="panel"><h2>Payments</h2>';
+    (p.pay?p.pay.subs:[]).forEach(function(s){h+='<div class="note" style="border:0;padding:0 0 8px"><b>'+esc(money(s.amount))+' every '+esc(s.every)+'</b> · '
+      +'<span class="st'+(s.late?" bad":"")+'">'+esc(s.status.replace("_"," "))+'</span> · since '+esc(day(s.started))+(s.by_invoice?" · by invoice":" · charged automatically")
+      +(s.ends_at?" · ends "+esc(day(s.ends_at)):"")+'<small>'+esc(s.line)+'</small></div>';});
+    if(p.history&&p.history.rows.length){h+='<table class="inv"><thead><tr><th>Date</th><th>Invoice</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>';
+      p.history.rows.slice(0,12).forEach(function(r){h+='<tr><td>'+esc(day(r.at))+'</td><td>'+esc(r.number)+'</td><td class="num">'+esc(money(r.amount))+'</td><td><span class="st'+(r.status==="paid"?"":" bad")+'">'+esc(r.status)+'</span></td></tr>';});
+      h+='</tbody></table>'+(p.history.rows.length>12?'<div class="empty">Showing the latest 12 of '+p.history.rows.length+'. All of them are in the timeline below.</div>':"");}
+    else if(p.pay_ok)h+='<div class="empty">No invoices found for this customer.</div>';
+    h+='</div>';}
+  h+='<div class="panel"><h2>Timeline</h2>';
   if(!p.events.length)h+='<div class="empty">Nothing dated on this record yet.</div>';
   p.events.forEach(function(e){
-    h+='<div class="ev'+(e.future?" future":"")+'"><div class="d">'+esc(day(e.at)||"no date")+'</div><div><span class="dot" aria-hidden="true" style="background:'+(DOT[e.source]||"#8b93a1")+'"></span></div>'
+    h+='<div class="ev'+(e.future?" future":"")+'"><div class="d"'+(e.bad?' style="color:#8a3a00"':"")+'>'+esc(day(e.at)||"no date")+'</div><div><span class="dot" aria-hidden="true" style="background:'+(DOT[e.source]||"#8b93a1")+'"></span></div>'
      +'<div><div class="t">'+esc(e.text)+'</div><span class="tag">'+esc(e.source)+(e.by?" · "+esc(e.by):"")+'</span></div></div>';});
   h+='</div>';
   if(p.conversation.length){h+='<div class="panel"><h2>Latest messages</h2>';
@@ -207,6 +247,15 @@ function drawPerson(p){
     h+='<div class="panel"><h2>Proposal</h2>'+(p.proposal
       ?'<div class="note" style="border:0;padding-top:0">Marked as sent '+esc(day(p.proposal.at))+(p.proposal.note?" · "+esc(p.proposal.note):"")+'</div><button type="button" class="btn small" id="propOff">Remove the mark</button>'
       :'<div class="sub" style="margin-bottom:8px">When the proposal goes out, mark it here and the card moves to "Proposal sent".</div><button type="button" class="btn dark small" id="propOn">Mark proposal as sent</button>')+'</div>';}
+  if(p.use_ok&&["Active client","Renewal"].indexOf(c.stage)>=0&&p.use){
+    h+='<div class="panel"><h2>Studio use</h2><div class="leg" style="grid-template-columns:1fr"><div><b>Last session:</b> '+esc(p.use.last?day(p.use.last)+" ("+p.use.days_since+" days ago)":"none in the last "+(p.use.window_days||"")+" days")+'</div>'
+     +'<div><b>Next booked:</b> '+esc(p.use.next?day(p.use.next):"nothing booked")+'</div></div><div class="empty">From calendar events titled "Studio: '+esc(c.name)+'".</div></div>';}
+  if(p.can_edit&&p.pay_ok&&(p.pay_linked||(!p.pay&&p.pay_options.length))){
+    h+='<div class="panel"><h2>Link to Stripe</h2>'+(p.pay_linked
+      ?'<div class="sub" style="margin-bottom:8px">This person is linked to a Stripe customer by hand.</div><button type="button" class="btn small" id="payOff">Remove the link</button>'
+      :'<label for="paySel" class="sub" style="display:block;margin-bottom:6px">If this person pays under another name, choose the subscription</label><select id="paySel"><option value="">Choose…</option>'
+       +p.pay_options.map(function(o){return '<option value="'+esc(o.customer_id)+'">'+esc(o.name)+' · '+esc(o.line)+'</option>';}).join("")
+       +'</select><button type="button" class="btn dark small" id="payOn" style="margin-top:8px">Link</button><div id="payMsg" class="empty"></div>')+'</div>';}
   h+='<div class="panel"><h2>Notes</h2>';
   if(p.can_edit){h+='<label for="nt" class="sub" style="display:block;margin-bottom:6px">Add a note about this person</label><textarea id="nt"></textarea>'
     +'<button type="button" class="btn dark small" id="ntSave" style="margin-top:8px">Save note</button><div id="ntMsg" class="empty"></div>';}
@@ -225,6 +274,12 @@ function drawPerson(p){
       if(r.ok){S.board=null;showPerson(c.key);}else{m.textContent=r.error||"Not saved.";save.disabled=false;}
     }).catch(function(){m.textContent="Not saved. Try again.";save.disabled=false;});});
   function prop(on){api("/desk/crm/api/proposal",{method:"POST",body:JSON.stringify({key:c.key,on:on?"1":"0"})}).then(function(){S.board=null;showPerson(c.key);});}
+  function link(cid,label){return api("/desk/crm/api/pay-link",{method:"POST",body:JSON.stringify({key:c.key,customer_id:cid,label:label||""})}).then(function(r){
+    if(r.ok){S.board=null;showPerson(c.key);}else{var m=document.getElementById("payMsg");if(m)m.textContent=r.error||"Not linked.";}});}
+  var pOn=document.getElementById("payOn"),pOff=document.getElementById("payOff");
+  if(pOn)pOn.addEventListener("click",function(){var sel=document.getElementById("paySel");if(!sel.value){document.getElementById("payMsg").textContent="Choose one first.";return;}
+    link(sel.value,sel.options[sel.selectedIndex].text.split(" · ")[0]);});
+  if(pOff)pOff.addEventListener("click",function(){pOff.disabled=true;link("","");});
   var a=document.getElementById("propOn"),o=document.getElementById("propOff");
   if(a)a.addEventListener("click",function(){a.disabled=true;prop(true);});
   if(o)o.addEventListener("click",function(){o.disabled=true;prop(false);});

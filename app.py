@@ -32400,6 +32400,28 @@ except Exception as _dkx:
     print(f"[DESK] wiring skipped (non-fatal): {_dkx!r}")
 
 
+def _crm_calendar_events(start, end):
+    """PATCH #297 — studio sessions for the CRM: the calendar's events with
+    "Studio" in them between two days, as [{summary, start}]. Read only."""
+    tz = pytz.timezone(TIMEZONE)
+    t0 = tz.localize(datetime(start.year, start.month, start.day))
+    t1 = tz.localize(datetime(end.year, end.month, end.day))
+    out, token = [], None
+    for _ in range(8):
+        resp = get_calendar_service().events().list(
+            calendarId=CALENDAR_ID, timeMin=t0.isoformat(), timeMax=t1.isoformat(), q="Studio",
+            singleEvents=True, orderBy="startTime", maxResults=250, pageToken=token).execute(num_retries=3)
+        for it in resp.get("items", []):
+            if it.get("status") == "cancelled":
+                continue
+            st = (it.get("start") or {})
+            out.append({"summary": it.get("summary", ""), "start": st.get("dateTime") or st.get("date") or ""})
+        token = resp.get("nextPageToken")
+        if not token:
+            break
+    return out
+
+
 # ══════════════════════════════════════════════════════════════════════
 # PATCH #296 — the client journey: the MWM CRM, phase 1 (crm.py). Michael, Mon 30
 # Nov 2026: "the previous Desk was very confusing… I can already call this our
@@ -32414,7 +32436,10 @@ try:
                   portal_clients=lambda: _studio.wp_list_clients(),
                   package_by_name=lambda n: _studio.package_by_name(n),
                   manual_keys=_desk_manual_keys, report_error=_report_error,
-                  home_on=lambda: _switch_on("crm_home"))
+                  home_on=lambda: _switch_on("crm_home"),
+                  # PATCH #297 — payments and studio use, both READ ONLY (crm_pay.py)
+                  stripe_get=lambda ep, params=None: _rob_stripe._stripe_get(ep, params),
+                  calendar_events=_crm_calendar_events)
 except Exception as _crmx:
     print(f"[CRM] wiring skipped (non-fatal): {_crmx!r}")
 
