@@ -18495,6 +18495,58 @@ def admin_lara_link():
                     "result": result})
 
 
+# ══════════════════════════════════════════════════════════════════════
+# PATCH #298 — big files from the Mac's drives into Google Drive.
+# The Mac's outbox asks for a Google resumable-upload session for ONE file
+# into ONE folder under an allowed root, sends the bytes straight to Google,
+# then asks this route to read the file back and compare size + checksum.
+# No Google credential leaves this server; the file never passes through it.
+# Nothing is overwritten, deleted or shared. Fails closed on auth.
+# ══════════════════════════════════════════════════════════════════════
+@app.route("/admin/drive-upload", methods=["POST"])
+def admin_drive_upload():
+    """step=start | verify. Admin-secret only."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not data:
+        data = request.form.to_dict() or {}
+    provided = data.get("secret") or request.headers.get("X-Admin-Secret", "")
+    if not _admin_secret_ok(provided):
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    try:
+        import drive_upload as _du
+        import lara_drive as _ld
+        import lara_share as _ls
+        from lara_actions import _get_google_creds
+
+        def _token():
+            from google.auth.transport.requests import Request as _GReq
+            creds = _get_google_creds(_ld.SCOPES_DRIVE, use_dwd=True)
+            creds.refresh(_GReq())
+            return creds.token
+
+        def _post(url, headers, body):
+            r = http_requests.post(url, headers=headers, data=body.encode("utf-8"), timeout=30)
+            return r.status_code, dict(r.headers), r.text
+
+        roots = _du.roots_from_env(_ld.CLIENTS_FOLDER_ID, _ld.FOOTAGE_DRIVE_ID, os.getenv("DRIVE_UPLOAD_ROOTS", ""))
+        out, code = _du.handle(data, _ld._get_drive_service(), _post, _token, roots, _ls.is_under_root)
+    except Exception as e:
+        print("[ADMIN-DRIVE-UPLOAD] error: %s" % e)
+        return jsonify({"ok": False, "error": str(e)[:300]}), 500
+    step = str(data.get("step") or "start").strip().lower()
+    print("[ADMIN-DRIVE-UPLOAD] %s %s -> %s" % (step, str(data.get("name") or data.get("file_id") or "")[:80], code))
+    if step == "verify" and out.get("ok"):
+        try:
+            line = _du.audit_line(out, str(data.get("by") or "")[:40])
+            if line and SLACK_BOT_TOKEN:
+                http_requests.post("https://slack.com/api/chat.postMessage",
+                                   headers={"Authorization": f"Bearer {SLACK_BOT_TOKEN}"},
+                                   json={"channel": SLACK_LARA_CHANNEL, "text": line}, timeout=10)
+        except Exception as _e:
+            print("[ADMIN-DRIVE-UPLOAD] audit line skipped: %s" % _e)
+    return jsonify(out), code
+
+
 @app.route("/admin/task-claim", methods=["GET", "POST"])
 def admin_task_claim():
     """Idempotency gate for scheduled tasks.
