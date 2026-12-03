@@ -1118,6 +1118,16 @@ def handle_stripe_event(event: dict) -> dict:
     obj = (event.get("data") or {}).get("object") or {}
 
     if etype == "checkout.session.completed":
+        # PATCH #301 (Michael, 3 Dec): hours only when the money is in. A session can
+        # complete with payment_status "unpaid" (a delayed payment method); then nothing
+        # is provisioned and #matt hears about it. Free (100% coupon) stays allowed.
+        _ps = str(obj.get("payment_status") or "paid")
+        if _ps not in ("paid", "no_payment_required"):
+            _em = ((obj.get("customer_details") or {}).get("email") or obj.get("customer_email") or "?")
+            _deps["post_slack"](_deps["matt_channel"],
+                f":hourglass: Checkout {obj.get('id')} for {_em} completed but payment is *{_ps}* — "
+                f"no portal hours loaded. Load them by hand once Stripe shows it paid. (#301)")
+            return {"handled": False, "reason": f"payment_status={_ps}", "event": event_id}
         if _already_processed(event_id):
             return {"handled": False, "reason": "duplicate", "event": event_id}
         _spec = package_for_checkout(obj)          # PATCH #278 — plans too

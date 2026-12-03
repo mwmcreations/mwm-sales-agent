@@ -89,8 +89,18 @@ def find_customer(email, stripe_get):
     email = str(email or "").strip().lower()
     if not email:
         return None
-    res = stripe_get("customers", {"email": email, "limit": 5}) or {}
-    rows = [c for c in (res.get("data") or []) if not c.get("deleted")]
+    rows = []
+    # PATCH #301: Stripe's email filter is case-sensitive (Luziahcosta@ in Stripe,
+    # luziahcosta@ in the portal) - try the portal spelling, then search.
+    for path, params in (("customers", {"email": email, "limit": 5}),
+                         ("customers/search", {"query": f"email:'{email}'", "limit": 5})):
+        try:
+            res = stripe_get(path, params) or {}
+        except Exception:
+            continue
+        rows = [c for c in (res.get("data") or []) if not c.get("deleted")]
+        if rows:
+            break
     return rows[0] if rows else None
 
 

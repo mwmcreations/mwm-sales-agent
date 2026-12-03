@@ -20513,6 +20513,83 @@ def studio_store_hours():
         return jsonify({"ok": False, "message": "Something went wrong on our side. Nothing was charged. Please try again or text (813) 503-1224."}), 200
 
 
+# ══════════════════════════════════════════════════════════════════════
+# PATCH #301 — studio hours only work while payments are current (billing_guard.py)
+# ══════════════════════════════════════════════════════════════════════
+import billing_guard as _billing_guard
+
+
+def _bg_wp_hold(email, hold, pay_url="", amount="", reason="", message=""):
+    """Set/clear the WP billing hold (plugin action mwm_studio_billing_hold)."""
+    url = os.getenv("WP_PORTAL_PROVISION_URL", "https://mwmcreations.com/wp-admin/admin-ajax.php")
+    data = {"action": "mwm_studio_billing_hold", "email": str(email or "").strip().lower(),
+            "hold": "1" if hold else "", "pay_url": pay_url or "", "amount": amount or "",
+            "reason": reason or "", "message": message or ""}
+    last = ""
+    for _i in range(3):
+        try:
+            r = http_requests.post(url, data=data, timeout=20,
+                              headers={"X-MWM-Portal-Secret": os.getenv("WP_PORTAL_SECRET", ""),
+                                       "User-Agent": _studio.WP_UA})
+            body = r.json()
+            if body.get("success"):
+                return body.get("data") or {}
+            last = f"HTTP {r.status_code} {str(body)[:200]}"
+        except Exception as e:
+            last = repr(e)
+        time.sleep(2 ** _i)
+    _report_error("billing_guard.wp_hold", last, f"email={email} hold={hold}")
+    return {"ok": False, "error": last}
+
+
+def _billing_guard_deps():
+    return {"stripe_get": _rob_stripe._stripe_get, "wp_hold": _bg_wp_hold,
+            "wp_clients": _studio.wp_list_clients,
+            "notify": lambda t: _post_to_slack_async(SLACK_MATT_CHANNEL, t),
+            "report": lambda ctx, exc, detail="": _report_error(ctx, exc, detail)}
+
+
+def _billing_guard_loop():
+    """Once a day (~9:10 ET): every portal client with an open window vs Stripe."""
+    tz = pytz.timezone(TIMEZONE)
+    while True:
+        try:
+            now = datetime.now(tz)
+            today = now.strftime("%Y-%m-%d")
+            if now.hour == 9 and now.minute >= 10 and _pgs.load_state("billing_guard_last_day", "") != today:
+                _pgs.save_state("billing_guard_last_day", today)
+                res = _billing_guard.reconcile(_billing_guard_deps(), today=today)
+                print(f"[BILLING] daily check: { {k: (len(v) if isinstance(v, list) else v) for k, v in res.items()} }")
+                line = _billing_guard.digest(res)
+                if line:
+                    _post_to_slack_async(SLACK_MATT_CHANNEL, line)
+        except Exception as e:
+            _report_error("billing_guard.loop", e)
+        time.sleep(300)
+
+
+threading.Thread(target=_billing_guard_loop, daemon=True, name="billing_guard").start()
+
+
+@app.route('/admin/billing-guard', methods=['GET', 'POST'])
+def admin_billing_guard():
+    """GET /admin/billing-guard?secret=&email=  one client's Stripe standing (read only)
+       GET /admin/billing-guard?secret=&run=1[&apply=1]  the daily check now (dry unless apply=1)."""
+    if not _admin_secret_ok(request.values.get("secret", "")):
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    email = str(request.values.get("email") or "").strip()
+    if email:
+        st = _billing_guard.billing_state(email, _rob_stripe._stripe_get)
+        return jsonify({"ok": True, "state": st})
+    if request.values.get("run"):
+        apply = str(request.values.get("apply") or "") in ("1", "true", "yes")
+        res = _billing_guard.reconcile(_billing_guard_deps(), apply=apply)
+        res["dry"] = not apply
+        res["digest"] = _billing_guard.digest(res)
+        return jsonify(res)
+    return jsonify({"ok": False, "error": "email= or run=1"}), 400
+
+
 def _confirm_rental_in_wp(booking_id, session_id, amount_cents):
     """Tell WP the rental is paid → flip pending → confirmed. WP then runs the
     existing S12 chain (client email + gcal + #matt alert).
@@ -20690,6 +20767,13 @@ def stripe_webhook():
             _report_error("stripe_webhook.process", _sw_e, f"event={ev.get('id')}")
         finally:
             _on_payment(ev)          # PATCH #145 — whatever the product, money stops the chase
+            # PATCH #301: overdue plan -> portal booking paused; paid -> reopened.
+            try:
+                _bg_res = _billing_guard.on_event(ev, _billing_guard_deps())
+                if _bg_res is not None:
+                    print(f"[BILLING] {ev.get('type')} ({ev.get('id')}) -> {_bg_res}")
+            except Exception as _bg_e:
+                _report_error("billing_guard.webhook", _bg_e, f"event={ev.get('id')}")
 
     threading.Thread(target=_sw_process, args=(_sw_event,), daemon=True).start()
     return jsonify({"received": True}), 200
