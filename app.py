@@ -20449,6 +20449,70 @@ def studio_checkout():
         return jsonify({"ok": False, "error": "exception"}), 500
 
 
+# ══════════════════════════════════════════════════════════════════════
+# PATCH #300 — STUDIO STORE in the client portal, step 1: extra studio hours.
+# Real Sets hour $349 / AI Wall hour $599 (Michael 2-3 Dec 2026). Called only by
+# WP (admin-ajax mwm_studio_store_hours, which checks the client's session);
+# auth = X-MWM-Portal-Secret like every portal->machine call. Logic and the
+# rules live in studio_store.py; this is the wiring.
+# ══════════════════════════════════════════════════════════════════════
+def _studio_store_mod():
+    import studio_store as _ss
+    return _ss
+
+
+def _studio_store_pi(payload, idem_key):
+    """One PaymentIntent POST that returns (status, body) instead of raising,
+    so a decline (402) comes back as data. Idempotent on the cart id."""
+    import rob_stripe as _rs
+    h = dict(_rs._stripe_headers())
+    h["Idempotency-Key"] = idem_key
+    r = http_requests.post(f"{_rs.STRIPE_BASE_URL}/payment_intents", headers=h, data=payload, timeout=30)
+    try:
+        body = r.json()
+    except Exception:
+        body = {"raw": (r.text or "")[:300]}
+    return r.status_code, body
+
+
+def _studio_store_deps():
+    import rob_stripe as _rs
+    def _topup(email, qty, end, ref):
+        return _studio.topup_portal_client(email, qty, cap_hours=0, end=end, ref=ref)
+    def _notify(text):
+        try:
+            _post_to_slack_async("#matt", text)
+        except Exception:
+            pass
+    return {"stripe_get": _rs._stripe_get, "stripe_post": _rs._stripe_post, "stripe_pi": _studio_store_pi,
+            "topup": _topup, "notify": _notify, "site": SITE_BASE_URL}
+
+
+@app.route('/studio-store/hours', methods=['POST'])
+def studio_store_hours():
+    _ss_secret = os.getenv("WP_PORTAL_SECRET", "")
+    if not _ss_secret:
+        return jsonify({"ok": False, "message": "Store not configured."}), 503
+    if request.headers.get("X-MWM-Portal-Secret", "") != _ss_secret:
+        return jsonify({"ok": False, "message": "unauthorized"}), 401
+    data = request.get_json(force=True, silent=True) or {}
+    ss = _studio_store_mod()
+    email = str(data.get("email", "")).strip().lower()[:200]
+    try:
+        if data.get("op") == "info":
+            return jsonify(ss.card_on_file(email, _studio_store_deps()["stripe_get"])), 200
+        res = ss.buy_hours(email, str(data.get("name", ""))[:120], data.get("qty"),
+                           "new" if data.get("method") == "new" else "file",
+                           data.get("cart_id"), _studio_store_deps(),
+                           hour_type=data.get("hour_type") or "real_sets")
+        print(f"[STORE] buy {email} qty={data.get('qty')} type={data.get('hour_type')} "
+              f"method={data.get('method')} -> ok={res.get('ok')} status={res.get('status')}")
+        return jsonify(res), 200
+    except Exception as _sx:
+        _report_error("studio_store.hours", _sx, email)
+        return jsonify({"ok": False, "message": "Something went wrong on our side. Nothing was charged. Please try again or text (813) 503-1224."}), 200
+
+
 def _confirm_rental_in_wp(booking_id, session_id, amount_cents):
     """Tell WP the rental is paid → flip pending → confirmed. WP then runs the
     existing S12 chain (client email + gcal + #matt alert).
@@ -20608,6 +20672,12 @@ def stripe_webhook():
             # owned the event, so the package handler never sees a rental.
             if ev.get("type") == "checkout.session.completed" and handle_studio_rental_paid(ev):
                 return
+            # PATCH #300: extra hours bought in the portal's Studio Store (new card path).
+            if ev.get("type") == "checkout.session.completed":
+                _ss_res = _studio_store_mod().handle_checkout_paid(ev, _studio_store_deps())
+                if _ss_res is not None:
+                    print(f"[STORE] {ev.get('id')} -> {_ss_res}")
+                    return
             # PATCH #132: the $2,497 Exclusive Video Offer (sku=exclusive_video_offer)
             # was "other-product" and dropped — a sale nobody would hear about.
             _xo_res = _xo.handle_offer_paid(ev)
