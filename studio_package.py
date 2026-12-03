@@ -220,7 +220,7 @@ def package_for_price(price_id):
 # entries and every email they send stays byte-for-byte the same.
 PLAN_CAP_MONTHS = 2
 PLAN_FIRST_WINDOW_DAYS = 60     # first month's hours: bookable this month and next
-PLAN_TOPUP_WINDOW_DAYS = 30     # each renewal: bookable until 30 days past the next charge
+PLAN_TOPUP_WINDOW_DAYS = 60     # each renewal: bookable until 60 days past the next charge (PATCH #299, Michael 3 Dec: matches the portal's 60-day booking window)
 ONEOFF_SERVICE_DAYS = 60
 ANNUAL_TERM_DAYS = 365
 PLAN_EDIT_NOTE = ("Editing is included: each hour gives you up to 10 edited short videos "

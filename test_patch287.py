@@ -48,7 +48,7 @@ check("kind.real_sets_founding_mrr", sp.spec_by_kind("plan_real_sets")["mrr"] ==
 check("kind.ai_growth_founding_mrr", sp.spec_by_kind("plan_ai_growth")["mrr"] == 1697)
 check("kind.package", sp.spec_by_kind("studio_3mo") is sp.PACKAGES[sp.STUDIO_PRICE_ID])
 check("kind.unknown", sp.spec_by_kind("nope") is None and sp.spec_by_kind("") is None and sp.spec_by_kind(None) is None)
-check("cadence.constants", (sp.PLAN_CAP_MONTHS, sp.PLAN_FIRST_WINDOW_DAYS, sp.PLAN_TOPUP_WINDOW_DAYS) == (2, 60, 30))
+check("cadence.constants", (sp.PLAN_CAP_MONTHS, sp.PLAN_FIRST_WINDOW_DAYS, sp.PLAN_TOPUP_WINDOW_DAYS) == (2, 60, 60))  # #299: renewal window 30 -> 60
 
 # ── 2. invoice lines carry the period start ─────────────────────────────────
 ln = sp._invoice_lines({"lines": {"data": [{"price": {"id": "p1"}, "quantity": 2, "period": {"start": 100, "end": 200}}]}})

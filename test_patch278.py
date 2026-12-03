@@ -219,7 +219,7 @@ n0 = len(POSTS); nm = len(MAILS)
 r = sp.handle_stripe_event(inv("in_1", "subscription_cycle", "price_1UR0ipDAWlnEb9RfSTYiE4VE"))
 tp = [p for p in POSTS[n0:] if p.get("action") == "mwm_studio_topup_client"]
 check("cycle.topup", r.get("handled") and len(tp) == 1 and tp[0]["add_hours"] == "2" and tp[0]["cap_hours"] == "4"
-      and tp[0]["contract_end"] == "2027-01-15" and tp[0]["ref"] == "invoice:in_1", (r, tp))
+      and tp[0]["contract_end"] == "2027-02-14" and tp[0]["ref"] == "invoice:in_1", (r, tp))
 check("cycle.no_email", len(MAILS) == nm)
 check("cycle.slack", any("AI Starter Plan* renewed" in t and "+2h" in t for _, t in SLACK))
 r = sp.handle_stripe_event(inv("in_1", "subscription_cycle", "price_1UR0ipDAWlnEb9RfSTYiE4VE"))
