@@ -308,8 +308,13 @@ fake.request, fake.jsonify, fake.redirect, fake.Response = REQ, (lambda o: ("jso
 _real = sys.modules.get("flask")
 sys.modules["flask"] = fake
 _today = cp.today_et
+_dclients = desk.clients
 try:
     cp.today_et = lambda now_utc=None: TODAY
+    # PATCH #302: the routes call desk.clients() without `now`, so the ledger aged with the
+    # real clock while everything else used TODAY (Dec 2): from Dec 4 "Luzia, 31 days left"
+    # read as 29 -> Renewal and route.board_when_both_down failed. Pin the routes to NOW too.
+    desk.clients = lambda rows, ld, now=None, **kw: _dclients(rows, ld, now=now or NOW, **kw)
     crm._CACHE.update(subs={"at": 0.0, "val": None}, sessions={"at": 0.0, "val": None}, inv={})
     desk._PORTAL_CACHE.update(at=0.0, rows=None, error="")
     SG, CE, AUTH = [], [], {"ok": True}
@@ -378,6 +383,7 @@ try:
     check("route.board_unwired", r[1]["ok"] and r[1]["pay_ok"] is False)
 finally:
     cp.today_et = _today
+    desk.clients = _dclients
     crm._CACHE.update(subs={"at": 0.0, "val": None}, sessions={"at": 0.0, "val": None}, inv={})
     desk._PORTAL_CACHE.update(at=0.0, rows=None, error="")
     if _real is not None:

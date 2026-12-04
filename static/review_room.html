@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Review · MWM Studios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0c10; --panel:#15151c; --panel2:#1c1c25; --line:rgba(255,255,255,.09); --ink:#f4f4f7; --muted:#a3a3b2; --dim:#6f6f80;
+  --brand:#8b5cf6; --brand2:#a78bfa; --brand-soft:rgba(139,92,246,.16); --ok:#34d399; --ok-soft:rgba(52,211,153,.14);
+  --warn:#fbbf24; --warn-soft:rgba(251,191,36,.14); --bad:#f87171; --r:14px;
+  --display:"Montserrat",system-ui,sans-serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box} [hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body);-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--brand2)}
+.top{position:sticky;top:0;z-index:20;background:rgba(12,12,16,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px}
+.top-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.brand{font:800 15px var(--display);letter-spacing:.22em;white-space:nowrap}
+.brand b{color:var(--brand2)}
+.sep{width:1px;height:22px;background:var(--line)}
+.proj{min-width:0}
+.proj .c{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+.proj .t{font:700 15px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+.who button{background:none;border:0;color:var(--brand2);padding:0;font-weight:600}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 16px 60px}
+/* list */
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.search{flex:1 1 220px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px}
+.search:focus{outline:2px solid var(--brand);outline-offset:-1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--muted);min-height:38px}
+.chip.on{background:var(--brand-soft);border-color:var(--brand);color:var(--ink)}
+.summary{font-size:13px;color:var(--muted);margin:-4px 0 14px}
+.section h2{font:700 13px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+.card:hover{border-color:rgba(167,139,250,.5);transform:translateY(-1px)}
+.thumb{aspect-ratio:16/9;background:#000 center/cover no-repeat;position:relative;display:grid;place-items:center}
+.thumb .play{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
+.thumb .play:after{content:"";border-left:14px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:4px}
+.tags{position:absolute;left:8px;top:8px;display:flex;gap:5px}
+.tag{font-size:11px;font-weight:700;background:rgba(0,0,0,.65);border-radius:6px;padding:3px 7px;letter-spacing:.04em}
+.cb{padding:12px 14px 14px;display:grid;gap:8px}
+.cb .ti{font-weight:600;font-size:14px;line-height:1.35}
+.meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pill{font-size:12px;font-weight:600;border-radius:99px;padding:3px 9px;background:var(--panel2);color:var(--muted)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.new{background:var(--brand-soft);color:var(--brand2)}
+.empty{color:var(--muted);text-align:center;padding:40px 10px;border:1px dashed var(--line);border-radius:var(--r)}
+/* detail */
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.back{background:none;border:0;color:var(--muted);font-weight:600;padding:6px 0;margin-bottom:10px;display:inline-flex;gap:6px;align-items:center}
+.back:hover{color:var(--ink)}
+.dh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.dh h1{font:700 22px/1.25 var(--display);margin:0}
+.dh .sec{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:600;margin-bottom:4px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{background:none;border:0;border-radius:9px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--muted);min-height:36px}
+.seg button.on{background:var(--brand);color:#fff}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.stage{background:#000;border-radius:var(--r);overflow:hidden;display:flex;justify-content:center;align-items:center;position:relative}
+.stage video{display:block;width:100%;max-height:72vh;background:#000}
+.stage.vert video{width:auto;max-width:100%;height:72vh;max-height:72vh}
+.loadmsg{position:absolute;inset:auto 0 12px;text-align:center;font-size:13px;color:var(--muted);pointer-events:none}
+.track{position:relative;height:22px;margin:10px 2px 0}
+.track .rail{position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line);border-radius:2px}
+.track .mk{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--warn);border:2px solid var(--bg);padding:0}
+.track .mk.mine{background:var(--brand2)}
+.track .now{position:absolute;top:0;width:2px;height:22px;background:var(--ink);opacity:.5;margin-left:-1px}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:14px;position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto}
+.side h3{margin:0;font:700 14px var(--display);letter-spacing:.06em}
+.compose{display:grid;gap:8px}
+.compose label{font-size:13px;color:var(--muted)}
+.compose label b{color:var(--ink);font-variant-numeric:tabular-nums}
+.compose textarea{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:84px;resize:vertical}
+.compose textarea:focus{outline:2px solid var(--brand);outline-offset:-1px}
+.btn{border:0;border-radius:11px;padding:11px 16px;font-weight:700;font-size:14px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--brand);color:#fff} .btn.primary:hover{background:#7c4ff0}
+.btn.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.btn.okb{background:var(--ok-soft);color:var(--ok);border:1px solid rgba(52,211,153,.35)}
+.btn.okb.on{background:var(--ok);color:#06281c}
+.btn.wb{background:var(--warn-soft);color:var(--warn);border:1px solid rgba(251,191,36,.35)}
+.btn.wb.on{background:var(--warn);color:#2b1d00}
+.btn[disabled]{opacity:.5;cursor:default}
+.decide{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.decnote{font-size:12px;color:var(--muted);margin-top:-6px}
+.notes{display:grid;gap:8px}
+.note{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px}
+.note .nh{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.note .tc{background:var(--brand-soft);color:var(--brand2);border:0;border-radius:6px;padding:2px 7px;font-weight:700;font-variant-numeric:tabular-nums;font-size:12px}
+.note .del{margin-left:auto;background:none;border:0;color:var(--dim);font-size:12px;padding:0}
+.note .del:hover{color:var(--bad)}
+.note p{margin:0;white-space:pre-wrap;word-break:break-word}
+.old summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600}
+.old .notes{margin-top:8px;opacity:.85}
+.navpn{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#111;font-weight:600;padding:11px 16px;border-radius:12px;z-index:50;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:40;padding:16px}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:380px;width:100%;display:grid;gap:12px}
+.modal h3{margin:0;font:700 18px var(--display)}
+.modal p{margin:0;color:var(--muted);font-size:14px}
+.modal input{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:46px}
+.loading{color:var(--muted);text-align:center;padding:60px 0}
+.foot{text-align:center;color:var(--dim);font-size:12px;margin-top:40px}
+@media (max-width:900px){
+  .detail{grid-template-columns:1fr}
+  .side{position:static;max-height:none}
+  .stage.vert video{height:auto;max-height:70vh;width:100%}
+  .who .nm{display:none}
+}
+@media (max-width:520px){ .sep,.who{display:none} .dh h1{font-size:19px} .grid{grid-template-columns:1fr 1fr;gap:10px} .cb{padding:10px} .cb .ti{font-size:13px} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">MWM <b>STUDIOS</b></div>
+    <div class="sep"></div>
+    <div class="proj"><div class="c" id="client"></div><div class="t" id="ptitle">Review</div></div>
+    <div class="who" id="who" hidden><span class="nm">Reviewing as </span><strong id="whoName"></strong> · <button type="button" id="changeName">change</button></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="loading" id="loading">Loading your videos…</div>
+  <div class="empty" id="failed" hidden></div>
+
+  <section id="listView" hidden>
+    <div class="bar">
+      <input class="search" id="q" type="search" placeholder="Search videos" aria-label="Search videos">
+      <div class="chips" role="tablist" aria-label="Filter">
+        <button class="chip on" data-f="all" type="button">All</button>
+        <button class="chip" data-f="todo" type="button">To review</button>
+        <button class="chip" data-f="changes" type="button">Needs changes</button>
+        <button class="chip" data-f="approved" type="button">Approved</button>
+      </div>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div id="sections"></div>
+  </section>
+
+  <section id="detailView" hidden>
+    <button class="back" id="backBtn" type="button">← All videos</button>
+    <div class="detail">
+      <div>
+        <div class="dh">
+          <div><div class="sec" id="dSec"></div><h1 id="dTitle"></h1></div>
+        </div>
+        <div class="controls">
+          <div class="seg" id="aspSeg" aria-label="Format"></div>
+          <div class="seg" id="verSeg" aria-label="Version"></div>
+        </div>
+        <div class="stage" id="stage">
+          <video id="vid" controls playsinline preload="metadata"></video>
+          <div class="loadmsg" id="vmsg" hidden>Loading video…</div>
+        </div>
+        <div class="track" id="track" aria-hidden="true"><div class="rail"></div><div class="now" id="now"></div></div>
+        <div class="navpn">
+          <button class="btn ghost" id="prevBtn" type="button">← Previous</button>
+          <button class="btn ghost" id="nextBtn" type="button">Next →</button>
+        </div>
+      </div>
+      <aside class="side">
+        <div>
+          <h3>Your decision</h3>
+        </div>
+        <div class="decide">
+          <button class="btn okb" id="approveBtn" type="button">✓ Approve</button>
+          <button class="btn wb" id="changesBtn" type="button">Needs changes</button>
+        </div>
+        <div class="decnote" id="decNote"></div>
+        <form class="compose" id="compose">
+          <label for="noteText">Note at <b id="noteAt">0:00</b> <span id="noteFmt"></span></label>
+          <textarea id="noteText" placeholder="What should change at this moment? (the video pauses while you type)"></textarea>
+          <button class="btn primary" id="saveNote" type="submit">Add note</button>
+        </form>
+        <div>
+          <h3 id="notesHead">Notes</h3>
+        </div>
+        <div class="notes" id="notes"></div>
+        <details class="old" id="oldWrap" hidden><summary id="oldSum"></summary><div class="notes" id="oldNotes"></div></details>
+      </aside>
+    </div>
+  </section>
+  <div class="foot">MWM Creations &amp; Studios · Orlando, FL</div>
+</main>
+
+<div class="modal" id="nameModal" hidden>
+  <form class="box" id="nameForm">
+    <h3>Who's reviewing?</h3>
+    <p>Your name goes next to your notes so our editors know who asked for each change.</p>
+    <input id="nameInput" autocomplete="name" placeholder="Your name" maxlength="60" required>
+    <button class="btn primary" type="submit">Continue</button>
+  </form>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+  "use strict";
+  var token = (location.pathname.match(/\/v\/([^\/]+)/) || [])[1] || "";
+  var API = "/v/" + token;
+  var $ = function(id){ return document.getElementById(id); };
+  var S = { pieces: [], notes: [], statuses: {}, aspects: {}, filter: "all", q: "", cur: null, asp: null, ver: null };
+  var NAME_KEY = "rr_name_" + token.slice(0, 12);
+  var me = "";
+  try { me = localStorage.getItem(NAME_KEY) || ""; } catch (e) {}
+
+  function esc(s){ var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  function tc(t){ t = Math.max(0, Math.floor(t || 0)); var m = Math.floor(t / 60), s = t % 60, h = Math.floor(m / 60); m = m % 60;
+    return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0") : m + ":" + String(s).padStart(2, "0"); }
+  function toast(t){ var e = $("toast"); e.textContent = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(function(){ e.hidden = true; }, 2600); }
+  function api(path, body){
+    return fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})
+      .then(function(r){ return r.json().catch(function(){ return { ok: false, error: "Something went wrong." }; }).then(function(j){ j._status = r.status; return j; }); });
+  }
+  function setWho(){ $("who").hidden = !me; $("whoName").textContent = me; }
+  function askName(){ return new Promise(function(res){
+    if (me) return res(me);
+    $("nameModal").hidden = false; $("nameInput").value = ""; setTimeout(function(){ $("nameInput").focus(); }, 50);
+    $("nameForm").onsubmit = function(e){ e.preventDefault(); var v = $("nameInput").value.trim(); if (!v) return;
+      me = v.slice(0, 60); try { localStorage.setItem(NAME_KEY, me); } catch (er) {} setWho(); $("nameModal").hidden = true; res(me); };
+  }); }
+  $("changeName").onclick = function(){ me = ""; askName(); };
+
+  function statusOf(p){ var s = S.statuses[p.key]; if (!s || s.status === "cleared") return null; return s; }
+  function stateOf(p){ var s = statusOf(p); if (!s) return "todo"; if (s.version < p.latest) return "todo"; return s.status; }
+  function notesFor(fid){ return S.notes.filter(function(n){ return n.file_id === fid; }).sort(function(a, b){ return a.t - b.t; }); }
+  function pieceNotes(p){ return S.notes.filter(function(n){ return n.piece === p.key; }); }
+  function latestFile(p, asp){ var vs = p.formats[asp] || []; return vs[vs.length - 1]; }
+  function firstAsp(p){ return Object.keys(p.formats)[0]; }
+
+  // ── list ──────────────────────────────────────────────────────────────
+  function renderList(){
+    var q = S.q.toLowerCase(), groups = {}, order = [], shown = 0;
+    S.pieces.forEach(function(p){
+      if (q && p.title.toLowerCase().indexOf(q) < 0) return;
+      var st = stateOf(p);
+      if (S.filter !== "all" && st !== S.filter) return;
+      if (!groups[p.section]) { groups[p.section] = []; order.push(p.section); }
+      groups[p.section].push(p); shown++;
+    });
+    var counts = { approved: 0, changes: 0, todo: 0 };
+    S.pieces.forEach(function(p){ counts[stateOf(p)]++; });
+    $("summary").textContent = S.pieces.length + " videos · " + counts.approved + " approved · " + counts.changes + " need changes · " + counts.todo + " to review";
+    var box = $("sections"); box.innerHTML = "";
+    if (!shown) { box.innerHTML = '<div class="empty">Nothing here.</div>'; return; }
+    order.forEach(function(sec){
+      var s = document.createElement("div"); s.className = "section";
+      if (sec || order.length > 1) s.innerHTML = "<h2>" + esc(sec || "Videos") + "</h2>";
+      var g = document.createElement("div"); g.className = "grid";
+      groups[sec].forEach(function(p){
+        var a0 = firstAsp(p), f = latestFile(p, a0), st = stateOf(p), n = pieceNotes(p).length;
+        var c = document.createElement("button"); c.type = "button"; c.className = "card";
+        var tags = p.aspects.map(function(a){ return '<span class="tag">' + esc(a.label) + "</span>"; }).join("");
+        var pill = st === "approved" ? '<span class="pill ok">✓ Approved</span>' : st === "changes" ? '<span class="pill warn">Needs changes</span>' : (p.latest > 1 && statusOf(p) ? '<span class="pill new">New version</span>' : '<span class="pill">To review</span>');
+        c.innerHTML = '<div class="thumb" style="background-image:url(\'' + API + "/thumb/" + f.file_id + '\')"><div class="tags">' + tags + '</div><span class="play"></span></div>' +
+          '<div class="cb"><div class="ti">' + esc(p.title) + '</div><div class="meta">' + pill +
+          (p.latest > 1 ? '<span class="pill">v' + p.latest + "</span>" : "") + (n ? '<span class="pill">' + n + " note" + (n > 1 ? "s" : "") + "</span>" : "") + "</div></div>";
+        c.onclick = function(){ openPiece(p.key); };
+        g.appendChild(c);
+      });
+      s.appendChild(g); box.appendChild(s);
+    });
+  }
+  $("q").oninput = function(){ S.q = this.value; renderList(); };
+  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(b){
+    b.onclick = function(){ S.filter = b.dataset.f; Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(x){ x.classList.toggle("on", x === b); }); renderList(); };
+  });
+
+  // ── detail ────────────────────────────────────────────────────────────
+  var vid = $("vid");
+  function cur(){ return S.pieces.filter(function(p){ return p.key === S.cur; })[0]; }
+  function curFile(){ var p = cur(); if (!p) return null; var vs = p.formats[S.asp] || []; return vs.filter(function(v){ return v.version === S.ver; })[0] || vs[vs.length - 1]; }
+
+  function openPiece(key, keepAsp){
+    var p = S.pieces.filter(function(x){ return x.key === key; })[0]; if (!p) return;
+    S.cur = key;
+    if (!keepAsp || !p.formats[S.asp]) S.asp = firstAsp(p);
+    S.ver = (latestFile(p, S.asp) || {}).version;
+    $("listView").hidden = true; $("detailView").hidden = false;
+    if (location.hash !== "#" + key) history.pushState({ k: key }, "", "#" + key);
+    renderDetail(true); window.scrollTo(0, 0);
+  }
+  function closePiece(){ S.cur = null; vid.pause(); vid.removeAttribute("src"); vid.load(); $("detailView").hidden = true; $("listView").hidden = false; renderList(); }
+  $("backBtn").onclick = function(){ if (location.hash) history.pushState({}, "", location.pathname); closePiece(); };
+  window.onpopstate = function(){ var k = location.hash.slice(1); if (k) openPiece(k); else closePiece(); };
+
+  function renderDetail(loadVideo){
+    var p = cur(); if (!p) return;
+    $("dTitle").textContent = p.title; $("dSec").textContent = p.section || "";
+    var aseg = $("aspSeg"); aseg.innerHTML = ""; aseg.hidden = p.aspects.length < 2;
+    p.aspects.forEach(function(a){ var b = document.createElement("button"); b.type = "button"; b.textContent = a.label; b.className = a.key === S.asp ? "on" : "";
+      b.onclick = function(){ if (S.asp === a.key) return; S.asp = a.key; S.ver = latestFile(p, a.key).version; renderDetail(true); }; aseg.appendChild(b); });
+    var vs = p.formats[S.asp] || [], vseg = $("verSeg"); vseg.innerHTML = ""; vseg.hidden = vs.length < 2;
+    vs.forEach(function(v){ var b = document.createElement("button"); b.type = "button"; b.textContent = "v" + v.version + (v === vs[vs.length - 1] ? " · latest" : ""); b.className = v.version === S.ver ? "on" : "";
+      b.onclick = function(){ if (S.ver === v.version) return; S.ver = v.version; renderDetail(true); }; vseg.appendChild(b); });
+    var f = curFile();
+    var vert = S.asp === "9x16" || S.asp === "4x5";
+    $("stage").classList.toggle("vert", vert);
+    if (loadVideo && f) {
+      $("vmsg").hidden = false; vid.src = API + "/m/" + f.file_id; vid.load();
+    }
+    $("noteFmt").textContent = "· " + (S.aspects[S.asp] || S.asp) + " v" + (f ? f.version : "");
+    renderNotes(); renderDecision();
+    var idx = S.pieces.indexOf(p);
+    $("prevBtn").disabled = idx <= 0; $("nextBtn").disabled = idx >= S.pieces.length - 1;
+  }
+  vid.addEventListener("loadeddata", function(){ $("vmsg").hidden = true; renderMarks(); });
+  vid.addEventListener("error", function(){ $("vmsg").hidden = false; $("vmsg").textContent = "This video couldn't load. Please refresh."; });
+  vid.addEventListener("timeupdate", function(){ $("noteAt").textContent = tc(vid.currentTime); placeNow(); });
+  vid.addEventListener("durationchange", renderMarks);
+  $("prevBtn").onclick = function(){ var i = S.pieces.indexOf(cur()); if (i > 0) openPiece(S.pieces[i - 1].key, true); };
+  $("nextBtn").onclick = function(){ var i = S.pieces.indexOf(cur()); if (i < S.pieces.length - 1) openPiece(S.pieces[i + 1].key, true); };
+
+  function placeNow(){ var d = vid.duration; $("now").style.left = (d ? (vid.currentTime / d * 100) : 0) + "%"; }
+  function renderMarks(){
+    var tr = $("track"); Array.prototype.forEach.call(tr.querySelectorAll(".mk"), function(m){ m.remove(); });
+    var f = curFile(), d = vid.duration; if (!f || !d || !isFinite(d)) return;
+    notesFor(f.file_id).forEach(function(n){ var m = document.createElement("button"); m.type = "button"; m.className = "mk" + (n.author === me ? " mine" : "");
+      m.style.left = Math.min(100, n.t / d * 100) + "%"; m.title = tc(n.t) + " · " + n.text; m.onclick = function(){ seek(n.t); }; tr.appendChild(m); });
+  }
+  function seek(t){ vid.currentTime = t; vid.pause(); $("noteAt").textContent = tc(t); }
+  function noteEl(n, canDel){
+    var d = document.createElement("div"); d.className = "note";
+    d.innerHTML = '<div class="nh"><button class="tc" type="button">' + esc(n.tc || tc(n.t)) + "</button><span>" + esc(n.author) + "</span>" + (canDel ? '<button class="del" type="button">Delete</button>' : "") + "</div><p>" + esc(n.text) + "</p>";
+    d.querySelector(".tc").onclick = function(){ seek(n.t); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    if (canDel) d.querySelector(".del").onclick = function(){ delNote(n); };
+    return d;
+  }
+  function renderNotes(){
+    var f = curFile(), p = cur(), box = $("notes"); box.innerHTML = "";
+    var mine = f ? notesFor(f.file_id) : [];
+    $("notesHead").textContent = "Notes on this version (" + mine.length + ")";
+    if (!mine.length) box.innerHTML = '<div class="decnote">No notes yet. Pause anywhere and type what should change.</div>';
+    mine.forEach(function(n){ box.appendChild(noteEl(n, n.author === me)); });
+    var old = S.notes.filter(function(n){ return n.piece === p.key && n.aspect === S.asp && n.version < (f ? f.version : 0); }).sort(function(a, b){ return a.version - b.version || a.t - b.t; });
+    $("oldWrap").hidden = !old.length; $("oldNotes").innerHTML = "";
+    if (old.length) { $("oldSum").textContent = "Your earlier notes (" + old.length + ") — check they're fixed";
+      old.forEach(function(n){ var e = noteEl(n, false); e.querySelector(".nh span").textContent = n.author + " · v" + n.version; $("oldNotes").appendChild(e); }); }
+    renderMarks();
+  }
+  function renderDecision(){
+    var p = cur(), s = statusOf(p), f = curFile(), atLatest = f && f.version === p.latest;
+    var st = s && s.version === p.latest ? s.status : null;
+    $("approveBtn").classList.toggle("on", st === "approved"); $("changesBtn").classList.toggle("on", st === "changes");
+    $("approveBtn").disabled = $("changesBtn").disabled = !atLatest;
+    $("decNote").textContent = !atLatest ? "You're looking at an older version. Switch to the latest to decide." :
+      st === "approved" ? "Approved by " + s.author + ". Tap again to undo." : st === "changes" ? "Marked by " + s.author + ". Add notes below so we know what to change." :
+      (s && s.version < p.latest ? "New version (v" + p.latest + ") since your last decision." : "Approve when it's ready, or add notes and mark Needs changes.");
+  }
+  $("noteText").addEventListener("focus", function(){ if (!vid.paused) vid.pause(); });
+  $("compose").onsubmit = function(e){
+    e.preventDefault();
+    var text = $("noteText").value.trim(), f = curFile(); if (!text || !f) return;
+    askName().then(function(){
+      var t = vid.currentTime || 0; $("saveNote").disabled = true;
+      api("/api/note", { file_id: f.file_id, t: t, text: text, author: me }).then(function(r){
+        $("saveNote").disabled = false;
+        if (!r.ok) { toast(r.error || "Couldn't save. Please try again."); return; }
+        S.notes.push(r.note); $("noteText").value = ""; renderNotes(); toast("Note saved at " + r.note.tc);
+      }).catch(function(){ $("saveNote").disabled = false; toast("No connection. Your note is still in the box. Try again."); });
+    });
+  };
+  function delNote(n){
+    api("/api/note/" + n.id + "/delete", { author: me }).then(function(r){
+      if (!r.ok) { toast("Couldn't delete."); return; }
+      S.notes = S.notes.filter(function(x){ return x.id !== n.id; }); renderNotes();
+    });
+  }
+  function decide(status){
+    var p = cur(), s = statusOf(p), cur_st = s && s.version === p.latest ? s.status : null;
+    var send = cur_st === status ? "clear" : status;
+    askName().then(function(){
+      api("/api/status", { piece: p.key, version: p.latest, status: send, author: me }).then(function(r){
+        if (!r.ok) { toast(r.error || "Couldn't save."); return; }
+        S.statuses = r.statuses || S.statuses; renderDecision();
+        toast(send === "approved" ? "Approved. Thank you!" : send === "changes" ? "Marked: needs changes" : "Decision cleared");
+      }).catch(function(){ toast("No connection. Please try again."); });
+    });
+  }
+  $("approveBtn").onclick = function(){ decide("approved"); };
+  $("changesBtn").onclick = function(){ decide("changes"); };
+
+  // ── boot ──────────────────────────────────────────────────────────────
+  setWho();
+  api("/api/catalog").then(function(r){
+    $("loading").hidden = true;
+    if (!r.ok) { $("failed").hidden = false; $("failed").textContent = r.error || "This review isn't available."; return; }
+    S.pieces = r.pieces || []; S.notes = r.notes || []; S.statuses = r.statuses || {}; S.aspects = r.aspects || {};
+    $("client").textContent = r.client || ""; $("ptitle").textContent = r.title || "Review"; document.title = (r.title || "Review") + " · MWM Studios";
+    $("listView").hidden = false; renderList();
+    var k = location.hash.slice(1); if (k) openPiece(k);
+  }).catch(function(){ $("loading").hidden = true; $("failed").hidden = false; $("failed").textContent = "We couldn't load this review. Please check your connection and refresh."; });
+})();
+</script>
+</body>
+</html>

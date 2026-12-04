@@ -32677,6 +32677,20 @@ except Exception as _crx:
     # A review-page problem must never stop the sales machine booting.
     print(f"[CR] wiring skipped (non-fatal): {_crx!r}")
 
+# ══════════════════════════════════════════════════════════════════════
+# PATCH #302 — the MWM Studios review room (review_room.py): Vimeo-style client
+# review straight from a Google Drive folder, notes pinned to the second,
+# Approve / Needs changes, v2 on the same link, notes posted to #eddie.
+# review.mwmcreations.com/v/<token>/  ·  create: POST /admin/review-room/create
+# ══════════════════════════════════════════════════════════════════════
+try:
+    import review_room as _rr
+    _rr.register(app, _admin_secret_ok, _report_error,
+                 notify=lambda _ch, _text: _post_to_slack_async(_ch, _text))
+    _rr.boot()
+except Exception as _rrx:
+    print(f"[RR] wiring skipped (non-fatal): {_rrx!r}")
+
 if __name__ == "__main__":
     print("Starting MWM Creations Sales Agent — Maya")
     print("Server running on http://127.0.0.1:5000")

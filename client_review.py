@@ -573,7 +573,8 @@ def register(app, admin_ok, report_error=None, notify=None, session_ok=None, rev
         if path == "/":
             return redirect("https://mwmcreations.com/", code=302)
         first = path.strip("/").split("/", 1)[0]
-        if path.startswith("/api/") or path.startswith("/r/") or find_review(R, first)[0]:
+        # PATCH #302: /v/ = the review room (review_room.py), same host, its own token check.
+        if path.startswith("/api/") or path.startswith("/r/") or path.startswith("/v/") or find_review(R, first)[0]:
             return None
         return _nf()
 
